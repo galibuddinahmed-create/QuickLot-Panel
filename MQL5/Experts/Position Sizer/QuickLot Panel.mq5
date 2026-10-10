@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.01"
+#define VERSION "1.02"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -422,7 +422,7 @@ int OnInit()
 
     if (DeinitializationReason != REASON_CHARTCHANGE)
     {
-        if (!ExtDialog.Create(0, PANEL_NAME + " (ver. " + VERSION + ")", 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED;
+        if (!ExtDialog.Create(0, PANEL_NAME, 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED; // No version in the name: it is used for the INI file name, so the panel keeps its position across updates.
         ExtDialog.Run();
 
         // No ini file - move the panel according to the inputs.

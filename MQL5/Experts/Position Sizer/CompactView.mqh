@@ -26,6 +26,12 @@
 #ifndef TRANSLATION_COMPACT_LABEL_RR
 #define TRANSLATION_COMPACT_LABEL_RR "R:R"
 #endif
+#ifndef TRANSLATION_COMPACT_LABEL_COMMENT
+#define TRANSLATION_COMPACT_LABEL_COMMENT "Comment"
+#endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
+#define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). Most brokers keep up to 31 characters."
+#endif
 #ifndef TRANSLATION_COMPACT_LABEL_POINTS
 #define TRANSLATION_COMPACT_LABEL_POINTS "pts"
 #endif
@@ -182,6 +188,9 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!LabelCreate(CompactTabList, m_CmpLblLotsValue, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpLblLotsValue", ""))                                                                return false;
     if (!LabelCreate(CompactTabList, m_CmpLblRR, info_x, y, right, y + row_height, "m_CmpLblRR", ""))                                                                                            return false;
     y += row_height + gap;
+    if (!LabelCreate(CompactTabList, m_CmpLblComment, pad, y, pad + label_width, y + row_height, "m_CmpLblComment", TRANSLATION_COMPACT_LABEL_COMMENT))                                             return false;
+    if (!EditCreate(CompactTabList, m_CmpEdtComment, edit_x, y, right, y + row_height, "m_CmpEdtComment", "", TRANSLATION_COMPACT_TOOLTIP_COMMENT))                                              return false;
+    y += row_height + gap;
     if (!ButtonCreate(CompactTabList, m_CmpBtnBuy, pad, y, pad + half, y + button_height, "m_CmpBtnBuy", TRANSLATION_COMPACT_BUTTON_BUY, TRANSLATION_COMPACT_TOOLTIP_BUY))                         return false;
     if (!ButtonCreate(CompactTabList, m_CmpBtnSell, right - half, y, right, y + button_height, "m_CmpBtnSell", TRANSLATION_COMPACT_BUTTON_SELL, TRANSLATION_COMPACT_TOOLTIP_SELL))                return false;
     y += button_height + gap;
@@ -291,6 +300,9 @@ int CPositionSizeCalculator::LayoutCompact()
     m_CmpLblLots.Move(m_CmpLblLots.Left(), y + label_offset);
     m_CmpLblLotsValue.Move(m_CmpLblLotsValue.Left(), y + CMP_S(1)); // Larger font.
     m_CmpLblRR.Move(m_CmpLblRR.Left(), y + label_offset);
+    y += row_height + gap;
+    m_CmpLblComment.Move(m_CmpLblComment.Left(), y + label_offset);
+    m_CmpEdtComment.Move(m_CmpEdtComment.Left(), y);
     y += row_height + gap + CMP_S(2);
     m_CmpBtnBuy.Move(m_CmpBtnBuy.Left(), y);
     m_CmpBtnSell.Move(m_CmpBtnSell.Left(), y);
@@ -378,6 +390,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
     else if ((OutputRR == TRANSLATION_LABEL_WARNING_INVALID_TP) || (OutputRR == TRANSLATION_LABEL_WARNING_TOO_CLOSE)) CompactSetInfo(m_CmpLblRR, OutputRR, m_CmpPalette.warning);
     else CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " " + OutputRR, m_CmpPalette.muted);
 
+    //=== Order comment
+    if (!m_CmpEdtComment.PropFlags()) m_CmpEdtComment.Text(sets.Commentary);
+
     //=== Buttons
     // The side of the current setup is in full color; the other side is muted.
     color buy_bg = m_CmpPalette.buy, sell_bg = m_CmpPalette.sell;
@@ -434,6 +449,7 @@ void CPositionSizeCalculator::ApplyViewColors()
     m_CmpLblRisk.Color(m_CmpPalette.muted);
     m_CmpLblSL.Color(m_CmpPalette.muted);
     m_CmpLblLots.Color(m_CmpPalette.muted);
+    m_CmpLblComment.Color(m_CmpPalette.muted);
     m_CmpLblEntryInfo.Color(m_CmpPalette.muted);
     m_CmpLblRiskInfo.Color(m_CmpPalette.muted);
     m_CmpLblSLInfo.Color(m_CmpPalette.muted);
@@ -444,6 +460,7 @@ void CPositionSizeCalculator::ApplyViewColors()
     CompactStyleEdit(m_CmpEdtRisk, m_CmpPalette);
     CompactStyleEdit(m_CmpEdtSL, m_CmpPalette);
     CompactStyleEdit(m_CmpEdtTP, m_CmpPalette);
+    CompactStyleEdit(m_CmpEdtComment, m_CmpPalette);
     CompactStyleButton(m_CmpBtnLines, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnSettings, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
@@ -498,6 +515,7 @@ void CPositionSizeCalculator::ProcessCompactObjectClick(const string sparam)
     else if (sparam == m_name + "m_CmpEdtRisk") m_CmpEdtRisk.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtSL") m_CmpEdtSL.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtTP") m_CmpEdtTP.PropFlags(1);
+    else if (sparam == m_name + "m_CmpEdtComment") m_CmpEdtComment.PropFlags(1);
 }
 
 void CPositionSizeCalculator::SwitchToFullView()
@@ -613,5 +631,12 @@ void CPositionSizeCalculator::OnEndEditCmpTP()
     m_EdtTP.Text(m_CmpEdtTP.Text());
     OnEndEditEdtTP();
     DisplayCompactValues();
+}
+
+void CPositionSizeCalculator::OnEndEditCmpComment()
+{
+    m_CmpEdtComment.PropFlags(0); // Reset the 'being edited' flag.
+    m_EdtCommentary.Text(m_CmpEdtComment.Text()); // Keep the Trading tab's field in sync.
+    OnEndEditEdtCommentary();
 }
 //+------------------------------------------------------------------+
