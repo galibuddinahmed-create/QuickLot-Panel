@@ -1,0 +1,101 @@
+# QuickLot Panel
+
+QuickLot Panel is a MetaTrader 5 expert advisor based on [Position Sizer 3.16c](https://github.com/EarnForex/PositionSizer) by EarnForex.com, which is licensed under Apache 2.0. It adds a compact card view with BUY and SELL buttons, and keeps the full Position Sizer panel one click away behind ⚙.
+
+```
+┌ ▲ QuickLot · EURUSD ─── _ x ┐
+│ Entry  [ 1.08450 ] Buy Limit│  ← pending orders only
+│ Risk % [    1.00 ] 100.00 USD│
+│ SL     [ 1.08200 ]  25 pts  │
+│ [TP]   [ 1.08900 ]  45 pts  │
+│ Lots     0.40     R:R 1.80  │
+│ [    BUY    ] [    SELL    ]│
+│ [Hide lines] [Instant]  [⚙] │
+└─────────────────────────────┘
+```
+
+Only the MT5 version is changed. The `MQL4` folder is the untouched original.
+
+## Install or update on this PC
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1
+```
+
+The script does the following:
+- Copies `MQL5\Experts\Position Sizer\` to `MQL5\Experts\QuickLot Panel\` in every MT5 terminal under `%APPDATA%\MetaQuotes\Terminal`.
+- Compiles `QuickLot Panel.mq5` there with that terminal's own MetaEditor.
+- Copies the sources and the `.ex5` to `Documents\QuickLot Panel`.
+
+To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile **only** `QuickLot Panel.mq5`.
+
+**MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again.
+
+## What is different from Position Sizer
+
+| Area | Change |
+|---|---|
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.00. The panel caption and English messages are renamed. |
+| Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
+| Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
+| New inputs (Compactness group) | `StartInCompactView` (true), `CompactTheme` (Auto/Light/Dark; Auto follows the chart background), `CompactAutoTP` (true: adds a TP of TP Multiplier × SL distance when the compact view loads without a TP). |
+
+How the compact view works:
+- Its edits pass values to the hidden Main-tab edits and call their existing handlers (`OnEndEditEdtSL()` etc.). All calculations, lines and trading stay original.
+- BUY or SELL calls `SwitchEntryDirection()` when the setup is for the other side, then `DoTrade()`. The confirmation dialog still applies.
+
+## Updating to a new Position Sizer release
+
+The original project is configured as the `upstream` remote.
+
+```bash
+git fetch upstream
+git merge upstream/master
+```
+
+To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If the merge conflicts, these are the hook points to keep.
+
+**`Position Sizer.mqh`**
+- Class: the "Compact view" member and method blocks.
+- `EVENT_MAP` entries for the `m_Cmp*` controls.
+- `CompactTabList` in the constructor and destructor.
+- `InitVariables()`.
+- `CreateObjects()` calls `CreateCompactObjects()`.
+- `HideCompact()` / `ShowCompact()` in `InitObjects()` and `Maximize()`.
+- `MoveAndResize()`: the `CompactTab` case and the width switch.
+- `DisplayValues()`: the short caption and `DisplayCompactValues()`.
+- `m_BtnCompactView.Show()` in the `Show*()` tab methods.
+- The `ShowTPRelatedEdits()` guard.
+- `RefreshValues()` calls `ProcessCompactAutoTP()`.
+- The `FindControlId()` branch.
+- `CompactTab` in the margin-calculation condition.
+- `SETTINGS_FOLDER` / `SETTINGS_LEGACY_PREFIX` paths.
+- The `QL-` global variable.
+
+**`QuickLot Panel.mq5`**
+- Header, `PANEL_NAME`, `VERSION`.
+- `#include "CompactView.mqh"`.
+- The 3 compact inputs and `ObjectPrefix = "QL_"`.
+- The `SelectedTab` default.
+- The `MathSrand` seed.
+- `ApplyViewColors()` after the dark-mode loop.
+- `ProcessCompactObjectClick()` in `OnChartEvent`.
+- `RefreshCompactTheme()` on chart change.
+- `CompactAutoTPPending` at the end of `OnInit()`.
+
+**`Defines.mqh`**
+- `CompactTab`, `COMPACT_THEME`, `CompactPalette`, settings macros.
+
+**`Translations/English.mqh`**
+- The renamed messages.
+
+**All translations**
+- The settings path in `INPUT_DESCRIPTION_SettingsFile`.
+
+Upstream renames its main file to `Position Sizer.mq5` again on every release. Apply its changes to `QuickLot Panel.mq5`, for example with `git merge -X rename-threshold=50%` or by hand. Then bump `VERSION`, compile, and run `tools\deploy.ps1`.
+
+## Gotchas
+
+- **Line endings:** keep the files CRLF. In Git Bash, `sed -i` silently turns CRLF into LF. Use an editor, or run `unix2dos` afterwards.
+- **Compiling from the command line:** MetaEditor needs the source inside an `MQL5` folder, or `#resource` fails with error 313. Run `MetaEditor64.exe /compile:"<path>\QuickLot Panel.mq5" /log:"<log>"` from PowerShell (`Start-Process`).
+- **Settings files** are per chart (`<Symbol><ChartID>.txt`). Removing the EA from a chart deletes its settings file.

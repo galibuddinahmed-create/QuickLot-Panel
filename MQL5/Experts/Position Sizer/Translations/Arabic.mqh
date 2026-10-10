@@ -512,7 +512,7 @@
 #define INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted "وضع السوق: تطبيق SL/TP بعد تنفيذ جميع الصفقات."
 #define INPUT_DESCRIPTION_DarkMode "DarkMode: تفعيل الوضع الداكن لتقليل السطوع."
 #define INPUT_DESCRIPTION_AutoDetectDarkMode "AutoDetectDarkMode: اكتشاف تلقائي للوضع الداكن/الفاتح."
-#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: ملف إعدادات مخصص من \\Files\\PS_Settings\\ "
+#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: ملف إعدادات مخصص من \\Files\\QuickLot_Settings\\ "
 #define INPUT_DESCRIPTION_PrefillAdditionalTPsBasedOnMain "تعبئة أهداف TP الإضافية بناء على قيم Main؟"
 #define INPUT_DESCRIPTION_AskBeforeClosing "طلب تأكيد قبل إغلاق اللوحة؟"
 #define INPUT_DESCRIPTION_CapMaxPositionSizeBasedOnMargin "تقييد حجم المركز بناءً على الهامش المتاح؟"

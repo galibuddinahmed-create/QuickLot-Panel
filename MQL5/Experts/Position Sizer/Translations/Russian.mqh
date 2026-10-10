@@ -519,7 +519,7 @@
 #define INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted "Рыночный режим: Применить СЛ/ТП после исполнения всех сделок."
 #define INPUT_DESCRIPTION_DarkMode "DarkMode: Включить темный режим для менее яркой панели."
 #define INPUT_DESCRIPTION_AutoDetectDarkMode "AutoDetectDarkMode: Определять темный/светлый режим?"
-#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: Свой файл настроек из \\Files\\PS_Settings\\ "
+#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: Свой файл настроек из \\Files\\QuickLot_Settings\\ "
 #define INPUT_DESCRIPTION_PrefillAdditionalTPsBasedOnMain "Предзаполнять дополнительные ТП на базе основного?"
 #define INPUT_DESCRIPTION_AskBeforeClosing "Запрашивать подтверждение перед закрытием панели?"
 #define INPUT_DESCRIPTION_CapMaxPositionSizeBasedOnMargin "Ограничить размер позиции на основе доступной маржи?"

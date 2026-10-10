@@ -38,6 +38,15 @@ private:
     string           CheckboxOnFile, CheckboxOffFile;
     string           RadiogroupOnFile, RadiogroupOffFile;
 
+    // Compact view (see CompactView.mqh).
+    CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_BtnCompactView;
+    CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP;
+    CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR;
+    CPanelList       *CompactTabList;
+    CompactPalette   m_CmpPalette;
+    bool             m_CmpIsDark;
+    int              CompactPanelWidth;
+
 public:
     CPositionSizeCalculator(void);
    ~CPositionSizeCalculator(void);
@@ -130,6 +139,12 @@ public:
 
             // Remember the panel's location to have the same location for minimized and maximized states.
             int      remember_top, remember_left;
+
+            // Compact view (see CompactView.mqh).
+            void     ApplyViewColors();
+            void     RefreshCompactTheme();
+            void     ProcessCompactObjectClick(const string sparam);
+            void     ProcessCompactAutoTP();
 private:
 
     virtual void     ShowMain();
@@ -230,6 +245,31 @@ private:
     void OnClickBtnTrade();
     void OnClickBtnQuickRisk1();
     void OnClickBtnQuickRisk2();
+
+    // Compact view (see CompactView.mqh).
+    bool             CreateCompactObjects();
+    void             ShowCompact();
+    void             HideCompact();
+    int              LayoutCompact();
+    void             DisplayCompactValues();
+    void             SwitchToFullView();
+    void             SwitchToCompactView();
+    void             SetTabButtonsVisible(const bool visible);
+    void             RestoreFullViewChrome();
+    bool             IsCompactDark();
+    string           CompactCaption();
+    void             ExecuteCompactTrade(const TRADE_DIRECTION direction);
+    void OnClickBtnCmpBuy();
+    void OnClickBtnCmpSell();
+    void OnClickBtnCmpLines();
+    void OnClickBtnCmpOrderType();
+    void OnClickBtnCmpSettings();
+    void OnClickBtnCmpTP();
+    void OnClickBtnCompactView();
+    void OnEndEditCmpEntry();
+    void OnEndEditCmpRisk();
+    void OnEndEditCmpSL();
+    void OnEndEditCmpTP();
 };
 
 // Event Map
@@ -323,6 +363,17 @@ ON_EVENT(ON_CLICK, m_BtnTrade, OnClickBtnTrade)
 if (QuickRisk1 > 0) ON_EVENT(ON_CLICK, m_BtnQuickRisk1, OnClickBtnQuickRisk1)
 if (QuickRisk2 > 0) ON_EVENT(ON_CLICK, m_BtnQuickRisk2, OnClickBtnQuickRisk2)
 if ((AdditionalTradeButtons == ADDITIONAL_TRADE_BUTTONS_MAIN) || (AdditionalTradeButtons == ADDITIONAL_TRADE_BUTTONS_BOTH)) ON_EVENT(ON_CLICK, m_BtnMainTrade, OnClickBtnTrade)
+ON_EVENT(ON_CLICK, m_CmpBtnBuy, OnClickBtnCmpBuy)
+ON_EVENT(ON_CLICK, m_CmpBtnSell, OnClickBtnCmpSell)
+ON_EVENT(ON_CLICK, m_CmpBtnLines, OnClickBtnCmpLines)
+ON_EVENT(ON_CLICK, m_CmpBtnOrderType, OnClickBtnCmpOrderType)
+ON_EVENT(ON_CLICK, m_CmpBtnSettings, OnClickBtnCmpSettings)
+ON_EVENT(ON_CLICK, m_CmpBtnTP, OnClickBtnCmpTP)
+ON_EVENT(ON_CLICK, m_BtnCompactView, OnClickBtnCompactView)
+ON_EVENT(ON_END_EDIT, m_CmpEdtEntry, OnEndEditCmpEntry)
+ON_EVENT(ON_END_EDIT, m_CmpEdtRisk, OnEndEditCmpRisk)
+ON_EVENT(ON_END_EDIT, m_CmpEdtSL, OnEndEditCmpSL)
+ON_EVENT(ON_END_EDIT, m_CmpEdtTP, OnEndEditCmpTP)
 EVENT_MAP_END(CAppDialog)
 
 //+-------------------+
@@ -342,6 +393,7 @@ CPositionSizeCalculator::CPositionSizeCalculator(void)
     MarginTabList = new CPanelList;
     SwapsTabList = new CPanelList;
     TradingTabList = new CPanelList;
+    CompactTabList = new CPanelList;
 }
 
 //+-------------------+
@@ -354,6 +406,7 @@ CPositionSizeCalculator::~CPositionSizeCalculator(void)
     delete MarginTabList;
     delete SwapsTabList;
     delete TradingTabList;
+    delete CompactTabList;
     delete PersistentList;
 }
 
@@ -378,6 +431,8 @@ void CPositionSizeCalculator::InitVariables()
     CheckboxOffFile = "";
     RadiogroupOnFile = "";
     RadiogroupOffFile = "";
+    m_CmpIsDark = false;
+    CompactPanelWidth = 0;
 }
 
 //+--------+
@@ -1355,6 +1410,8 @@ bool CPositionSizeCalculator::CreateObjects()
         m_OutsideTradeButton.Hide(); // Will be unhidden after it's moved to above the Entry line.
     }
 
+    if (!CreateCompactObjects())                                                                                                                                                                                                                                                                                                                                                                                                    return false;
+
     InitObjects();
 
     return true;
@@ -1472,12 +1529,15 @@ bool CPositionSizeCalculator::InitObjects()
     HideMain();
     HideSwaps();
     HideTrading();
+    HideCompact();
 
     if (sets.SelectedTab == MainTab) ShowMain();
     else if (sets.SelectedTab == RiskTab) ShowRisk();
     else if (sets.SelectedTab == MarginTab) ShowMargin();
     else if (sets.SelectedTab == SwapsTab) ShowSwaps();
     else if (sets.SelectedTab == TradingTab) ShowTrading();
+    else if (sets.SelectedTab == CompactTab) ShowCompact();
+    ApplyViewColors();
 
     InitControlsValues(); // Init values inside controls.
 
@@ -1837,38 +1897,50 @@ void CPositionSizeCalculator::MoveAndResize()
     case TradingTab:
         ref_point = m_ChkAskForConfirmation.Top();
         break;
+    case CompactTab:
+        ref_point = 0; // Not used - LayoutCompact() below arranges the compact view.
+        break;
     default:
         ref_point = m_LblRiskM.Top();
         break;
     }
-    m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
-    new_height = m_LblURL.Top() + col_height - Top();
+    if (sets.SelectedTab == CompactTab) new_height = LayoutCompact(); // The compact view has no URL row.
+    else
+    {
+        m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
+        m_BtnCompactView.Move(m_BtnCompactView.Left(), ref_point + col_height);
+        new_height = m_LblURL.Top() + col_height - Top();
+    }
 
     if (!m_minimized)
     {
         // Resize window.
         Height(new_height);
-        // Needed only in case of initialization when actual panel maximization is avoided.
-        if (NoPanelMaximization) Width((int)MathRound(PanelWidth * m_DPIScale));
+        // The width differs between the compact and the full views. Also needed at initialization when actual panel maximization is avoided.
+        int new_width = (int)MathRound(PanelWidth * m_DPIScale);
+        if (sets.SelectedTab == CompactTab) new_width = CompactPanelWidth;
+        if (Width() != new_width) Width(new_width);
     }
     NoPanelMaximization = false;
 }
 
 bool CPositionSizeCalculator::DisplayValues()
 {
+    string caption = PanelCaption;
+    if (sets.SelectedTab == CompactTab) caption = CompactCaption(); // Shorter caption to fit the compact view's width.
     //=== Spread
     if (ShowSpread == Points)
     {
-        if (!Caption(PanelCaption + " " + TRANSLATION_LABEL_SPREAD + ": " + IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD))))                                            return false;
+        if (!Caption(caption + " " + TRANSLATION_LABEL_SPREAD + ": " + IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD))))                                                 return false;
     }
     else if (ShowSpread == Ratio) // Spread / SL ratio in percentage.
     {
         double SL;
         if (sets.SLDistanceInPoints) SL = sets.StopLoss * _Point;
         else SL = MathAbs(sets.StopLossLevel - sets.EntryLevel);
-        if (SL != 0) if (!Caption(PanelCaption + " " + TRANSLATION_LABEL_SPREAD + ": " + DoubleToString((SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD) * _Point / SL) * 100, 2) + "%")) return false;
+        if (SL != 0) if (!Caption(caption + " " + TRANSLATION_LABEL_SPREAD + ": " + DoubleToString((SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD) * _Point / SL) * 100, 2) + "%"))      return false;
     }
-    else if (!Caption(PanelCaption))                                                                                                                                                         return false;
+    else if (!Caption(caption))                                                                                                                                                              return false;
 
     //=== Levels
     /* Entry Level    */ if (!m_EdtEntryLevel.PropFlags()) m_EdtEntryLevel.Text(DoubleToString(sets.EntryLevel, _Digits));
@@ -2166,6 +2238,8 @@ bool CPositionSizeCalculator::DisplayValues()
         }
     }
 
+    DisplayCompactValues();
+
     return true;
 }
 
@@ -2195,6 +2269,7 @@ void CPositionSizeCalculator::Maximize()
     HideMain();
     HideSwaps();
     HideTrading();
+    HideCompact();
 
     if (!m_minimized)
     {
@@ -2203,6 +2278,7 @@ void CPositionSizeCalculator::Maximize()
         else if (sets.SelectedTab == MarginTab) ShowMargin();
         else if (sets.SelectedTab == SwapsTab) ShowSwaps();
         else if (sets.SelectedTab == TradingTab) ShowTrading();
+        else if (sets.SelectedTab == CompactTab) ShowCompact();
     }
 
     MoveAndResize();
@@ -2483,6 +2559,8 @@ void CPositionSizeCalculator::RefreshValues()
     DoBreakEven();
 
     LastRecalculationTime = GetTickCount64();
+
+    ProcessCompactAutoTP(); // Needs the levels calculated above.
 }
 
 void CPositionSizeCalculator::HideMain()
@@ -2607,6 +2685,7 @@ void CPositionSizeCalculator::ShowMain()
         m_EdtPointValue.Show();
     }
     m_LblURL.Show();
+    m_BtnCompactView.Show();
 }
 
 void CPositionSizeCalculator::HideRisk()
@@ -2626,6 +2705,7 @@ void CPositionSizeCalculator::ShowRisk()
         obj.Obj.Show();
     }
     m_LblURL.Show();
+    m_BtnCompactView.Show();
 }
 
 void CPositionSizeCalculator::HideMargin()
@@ -2645,6 +2725,7 @@ void CPositionSizeCalculator::ShowMargin()
         obj.Obj.Show();
     }
     m_LblURL.Show();
+    m_BtnCompactView.Show();
 }
 
 void CPositionSizeCalculator::HideSwaps()
@@ -2664,6 +2745,7 @@ void CPositionSizeCalculator::ShowSwaps()
         obj.Obj.Show();
     }
     m_LblURL.Show();
+    m_BtnCompactView.Show();
 }
 
 void CPositionSizeCalculator::HideTrading()
@@ -2683,6 +2765,7 @@ void CPositionSizeCalculator::ShowTrading()
         if (!obj.Hidden) obj.Obj.Show();
     }
     m_LblURL.Show();
+    m_BtnCompactView.Show();
 }
 
 void CPositionSizeCalculator::DoPrefillAdditionalTPsBasedOnMain()
@@ -4666,6 +4749,7 @@ void CPositionSizeCalculator::OnEndEditEdtTPMultiplier()
 // A public function to be run from event processing and from member functions.
 void CPositionSizeCalculator::ShowTPRelatedEdits()
 {
+    if (sets.SelectedTab != MainTab) return; // These controls belong to the Main tab only (OnEndEditEdtTP() is also reached from the compact view).
     m_LblRR.Show();
     if (InputRR != "") m_EdtRR1.Show();
     m_EdtRR2.Show();
@@ -5256,10 +5340,10 @@ bool CPositionSizeCalculator::SaveSettingsOnDisk(string symbol = "")
 
     int fh;
     // Save to new format only.
-    fh = FileOpen("PS_Settings\\" + m_FileName, FILE_CSV | FILE_WRITE);
+    fh = FileOpen(SETTINGS_FOLDER + m_FileName, FILE_CSV | FILE_WRITE);
     if (fh == INVALID_HANDLE)
     {
-        Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": PS_Settings\\" + m_FileName + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
+        Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + SETTINGS_FOLDER + m_FileName + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
         return false;
     }
 
@@ -5446,7 +5530,7 @@ bool CPositionSizeCalculator::SaveSettingsOnDisk(string symbol = "")
     // When the EA is reloaded due to its input parameters change, these should be compared to the new values.
     // If the value is changed, it should be updated in the panel too.
     // Is the EA reloading due to the input parameters change?
-    if (GlobalVariableGet("PS-" + IntegerToString(ChartID()) + "-Parameters") > 0)
+    if (GlobalVariableGet("QL-" + IntegerToString(ChartID()) + "-Parameters") > 0)
     {
         FileWrite(fh, "Parameter_DefaultTradeDirection");
         FileWrite(fh, IntegerToString(DefaultTradeDirection));
@@ -5589,23 +5673,23 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
 
     int fh;
 
-    if (FileIsExist("PS_Settings\\" + m_FileName)) // New format settings file found.
+    if (FileIsExist(SETTINGS_FOLDER + m_FileName)) // New format settings file found.
     {
-        fh = FileOpen("PS_Settings\\" + m_FileName, FILE_CSV | FILE_READ);
+        fh = FileOpen(SETTINGS_FOLDER + m_FileName, FILE_CSV | FILE_READ);
         if (fh == INVALID_HANDLE)
         {
-            Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_READING + ": PS_Settings\\" + m_FileName + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
+            Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_READING + ": " + SETTINGS_FOLDER + m_FileName + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
             return false;
         }
     }
     else // No new format file, try to load old format.
     {
-        if (!FileIsExist("PS_" + m_FileName))
+        if (!FileIsExist(SETTINGS_LEGACY_PREFIX + m_FileName))
         {
             Print(TRANSLATION_MESSAGE_NO_SETTINGS_FILE_TO_LOAD);
             return false;
         }
-        fh = FileOpen("PS_" + m_FileName, FILE_CSV | FILE_READ);
+        fh = FileOpen(SETTINGS_LEGACY_PREFIX + m_FileName, FILE_CSV | FILE_READ);
         if (fh == INVALID_HANDLE)
         {
             Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_READING + ": PS_" + m_FileName + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
@@ -5806,7 +5890,7 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
             sets.TemplateChanged = (bool)StringToInteger(var_content);
 
         // Is expert advisor reloading due to the input parameters change?
-        else if (GlobalVariableGet("PS-" + IntegerToString(ChartID()) + "-Parameters") > 0)
+        else if (GlobalVariableGet("QL-" + IntegerToString(ChartID()) + "-Parameters") > 0)
         {
             // These are not part of settings but are panel-related input parameters.
             // When the expert advisor is reloaded due to its input parameters change, these should be compared to the new values.
@@ -6139,17 +6223,17 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
     Print(TRANSLATION_MESSAGE_LOADED_SETTINGS);
 
     // Is expert advisor reloading due to the input parameters change? Delete the flag variable.
-    if (GlobalVariableGet("PS-" + IntegerToString(ChartID()) + "-Parameters") > 0) GlobalVariableDel("PS-" + IntegerToString(ChartID()) + "-Parameters");
+    if (GlobalVariableGet("QL-" + IntegerToString(ChartID()) + "-Parameters") > 0) GlobalVariableDel("QL-" + IntegerToString(ChartID()) + "-Parameters");
 
     return true;
 }
 
 bool CPositionSizeCalculator::DeleteSettingsFile()
 {
-    string fn_with_path = "PS_" + m_FileName;
+    string fn_with_path = SETTINGS_LEGACY_PREFIX + m_FileName;
     if (!FileIsExist(fn_with_path)) // Try old location.
     {
-        fn_with_path = "PS_Settings\\" + m_FileName; // Change to new location.
+        fn_with_path = SETTINGS_FOLDER + m_FileName; // Change to new location.
     }
     if (!FileIsExist(fn_with_path))
     {
@@ -6780,7 +6864,11 @@ long CPositionSizeCalculator::FindControlId(string obj_name)
     {
         return FindControlIdInList(obj_name, TradingTabList);
     }
-    
+    else if (sets.SelectedTab == CompactTab)
+    {
+        return FindControlIdInList(obj_name, CompactTabList);
+    }
+
     return -1;
 }
 
@@ -8122,7 +8210,7 @@ void CalculateRiskAndPositionSize()
 
     if ((sets.SelectedTab == RiskTab) && (!sets.IsPanelMinimized)) CalculatePortfolioRisk();
     // Should be done even on Main tab to calculate Maximum Position Size and change Main tab's position size field's color. Should also be done all the time when CapMaxPositionSizeBasedOnMargin or ShowAdditionalMarginSettings is set to true.
-    if ((((sets.SelectedTab == MarginTab) || (sets.SelectedTab == MainTab)) && (!sets.IsPanelMinimized)) || (CapMaxPositionSizeBasedOnMargin) || (ShowAdditionalMarginSettings))
+    if ((((sets.SelectedTab == MarginTab) || (sets.SelectedTab == MainTab) || (sets.SelectedTab == CompactTab)) && (!sets.IsPanelMinimized)) || (CapMaxPositionSizeBasedOnMargin) || (ShowAdditionalMarginSettings))
     {
         CalculateMargin();
         if (ShowAdditionalMarginSettings) CalculateMarginUtilization();

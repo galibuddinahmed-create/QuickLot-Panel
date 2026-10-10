@@ -46,6 +46,10 @@ color DARKMODE_SA_BUTTON_ON_COLOR = C'94,158,100';
 color DARKMODE_SA_BUTTON_ON_BORDER_COLOR = C'76,132,82';
 color SA_ADJUSTED_TEXT_COLOR = clrGreen; // Text color of the spread-adjusted value fields.
 
+// Settings files (in MQL5\Files) - separate from the original Position Sizer's PS_Settings folder.
+#define SETTINGS_FOLDER "QuickLot_Settings\\"
+#define SETTINGS_LEGACY_PREFIX "QL_" // Prefix of the old-format settings files in the Files folder's root.
+
 #define MULTIPLIER_VALUE_CONTROL 10
 #define MULTIPLIER_VALUE_SHIFT 100
 #define MULTIPLIER_VALUE_CONTROL_SHIFT 1000
@@ -95,7 +99,34 @@ enum TABS
     RiskTab,
     MarginTab,
     SwapsTab,
-    TradingTab
+    TradingTab,
+    CompactTab // Compact view - a minimal card instead of the tabbed panel. Keep last to preserve saved values of the other tabs.
+};
+
+enum COMPACT_THEME
+{
+    COMPACT_THEME_AUTO,  // Auto (match chart background)
+    COMPACT_THEME_LIGHT, // Light
+    COMPACT_THEME_DARK   // Dark
+};
+
+// Colors used by the compact view.
+struct CompactPalette
+{
+    color chrome_bg;     // Dialog border, background, and caption.
+    color caption_text;
+    color client_bg;
+    color client_border;
+    color edit_bg;
+    color edit_border;
+    color text;
+    color muted;         // Row labels and secondary info.
+    color button_bg;
+    color button_border;
+    color button_text;
+    color buy;
+    color sell;
+    color warning;
 };
 
 enum TRADE_DIRECTION

@@ -1,3 +1,5 @@
+> **This repository is QuickLot Panel**, a modified MT5 version of Position Sizer with a compact view. See [QUICKLOT.md](QUICKLOT.md) for what changed and how to install, update and merge new Position Sizer releases. The original README follows.
+
 [![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md)
 # Position Sizer
 

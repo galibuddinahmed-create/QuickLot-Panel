@@ -492,7 +492,7 @@
 #define INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted "市价模式：在所有交易执行完毕后应用止损/止盈位。"
 #define INPUT_DESCRIPTION_DarkMode "DarkMode：启用深色模式，使面板亮度降低。"
 #define INPUT_DESCRIPTION_AutoDetectDarkMode "AutoDetectDarkMode：将自动检测深色/浅色模式。"
-#define INPUT_DESCRIPTION_SettingsFile "SettingsFile：自定义设置文件的路径为 \\Files\\PS_Settings\\ "
+#define INPUT_DESCRIPTION_SettingsFile "SettingsFile：自定义设置文件的路径为 \\Files\\QuickLot_Settings\\ "
 #define INPUT_DESCRIPTION_PrefillAdditionalTPsBasedOnMain "根据主止盈位预填充附加止盈位？"
 #define INPUT_DESCRIPTION_AskBeforeClosing "在关闭面板前是否要求确认？"
 #define INPUT_DESCRIPTION_CapMaxPositionSizeBasedOnMargin "根据可用保证金限制最大头寸规模吗？"

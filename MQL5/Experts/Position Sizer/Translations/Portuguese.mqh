@@ -523,7 +523,7 @@
 #define INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted "Market Mode: Aplicar SL/TP após todas as ordens executadas."
 #define INPUT_DESCRIPTION_DarkMode "DarkMode: Ativar modo escuro para um painel menos brilhante."
 #define INPUT_DESCRIPTION_AutoDetectDarkMode "AutoDetectDarkMode: O modo escuro/claro será detectado automaticamente."
-#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: Arquivo de configurações personalizado de \\Files\\PS_Settings\\ "
+#define INPUT_DESCRIPTION_SettingsFile "SettingsFile: Arquivo de configurações personalizado de \\Files\\QuickLot_Settings\\ "
 #define INPUT_DESCRIPTION_PrefillAdditionalTPsBasedOnMain "Pré-preencher TPs adicionais com base no Principal?"
 #define INPUT_DESCRIPTION_AskBeforeClosing "Pedir confirmação antes de fechar o painel?"
 #define INPUT_DESCRIPTION_CapMaxPositionSizeBasedOnMargin "Limitar o tamanho da ordem com base na margem disponível?"

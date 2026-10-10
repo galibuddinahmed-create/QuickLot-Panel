@@ -1,12 +1,15 @@
 //+------------------------------------------------------------------+
-//|                                               Position Sizer.mq5 |
+//|                                               QuickLot Panel.mq5 |
 //|                                  Copyright © 2026, EarnForex.com |
 //|                                       https://www.earnforex.com/ |
 //+------------------------------------------------------------------+
+// QuickLot Panel - a modified version of Position Sizer 3.16c by EarnForex.com (Apache License 2.0).
+// Changes: renamed, compact view added (CompactView.mqh), separate settings folder and object prefix.
 #property copyright "EarnForex.com"
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
-#define VERSION "3.16c"
+#define PANEL_NAME "QuickLot Panel"
+#define VERSION "1.00"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -23,8 +26,10 @@
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3
 #property description DESCRIPTION_LINE_4
+#property description "\r\nBased on Position Sizer 3.16c by EarnForex.com."
 
 #include "Position Sizer.mqh"
+#include "CompactView.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
 
@@ -54,6 +59,9 @@ input(name=INPUT_DESCRIPTION_ShowCheckboxesOnTrading) bool ShowCheckboxesOnTradi
 input(name=INPUT_DESCRIPTION_HideEntryLineOnInstant) bool HideEntryLineOnInstant = false; // Hide Entry line for Instant orders?
 input(name=INPUT_DESCRIPTION_ShowAdditionalMarginSettings) bool ShowAdditionalMarginSettings = false; // Show additional margin settings/info?
 input(name=INPUT_DESCRIPTION_AdditionalTradeButtons) ADDITIONAL_TRADE_BUTTONS AdditionalTradeButtons = ADDITIONAL_TRADE_BUTTONS_NONE; // Additional Trade buttons:
+input bool StartInCompactView = true; // StartInCompactView: Start with the compact view (new charts)?
+input COMPACT_THEME CompactTheme = COMPACT_THEME_AUTO; // CompactTheme: Color theme of the compact view.
+input bool CompactAutoTP = true; // CompactAutoTP: Add a TP (TP Multiplier x SL) when the compact view loads without one?
 input group INPUT_GROUP_DESCRIPTION_FONTS
 input(name=INPUT_DESCRIPTION_sl_label_font_color) color sl_label_font_color = clrGreen; // SL Label Color
 input(name=INPUT_DESCRIPTION_tp_label_font_color) color tp_label_font_color = clrGoldenrod; // TP Label Color
@@ -166,7 +174,7 @@ input(name=INPUT_DESCRIPTION_SurpassBrokerMaxPositionSize) bool SurpassBrokerMax
 input(name=INPUT_DESCRIPTION_RoundDown) bool RoundDown = true; // RoundDown: Position size and potential reward are rounded down.
 input(name=INPUT_DESCRIPTION_QuickRisk1) double QuickRisk1 = 0; // QuickRisk1: First quick risk button, in percentage points.
 input(name=INPUT_DESCRIPTION_QuickRisk2) double QuickRisk2 = 0; // QuickRisk2: Second quick risk button, in percentage points.
-input(name=INPUT_DESCRIPTION_ObjectPrefix) string ObjectPrefix = "PS_"; // ObjectPrefix: To prevent confusion with other indicators/EAs.
+input(name=INPUT_DESCRIPTION_ObjectPrefix) string ObjectPrefix = "QL_"; // ObjectPrefix: To prevent confusion with other indicators/EAs.
 input(name=INPUT_DESCRIPTION_SymbolChange) SYMBOL_CHART_CHANGE_REACTION SymbolChange = SYMBOL_CHART_CHANGE_EACH_OWN; // SymbolChange: What to do with the panel on chart symbol change?
 input(name=INPUT_DESCRIPTION_DisableStopLimit) bool DisableStopLimit = false; // DisableStopLimit: If true, Stop Limit will be skipped.
 input(name=INPUT_DESCRIPTION_TradeSymbol) string TradeSymbol = ""; // TradeSymbol: If non-empty, this symbol will be traded.
@@ -175,7 +183,7 @@ input(name=INPUT_DESCRIPTION_IgnoreMarketExecutionMode) bool IgnoreMarketExecuti
 input(name=INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted) bool MarketModeApplySLTPAfterAllTradesExecuted = false; // Market Mode: Apply SL/TP after all trades executed.
 input(name=INPUT_DESCRIPTION_DarkMode) bool DarkMode = false; // DarkMode: Enable dark mode for a less bright panel.
 input(name=INPUT_DESCRIPTION_AutoDetectDarkMode) bool AutoDetectDarkMode = false; // AutoDetectDarkMode: Dark/light mode will be autodetected.
-input(name=INPUT_DESCRIPTION_SettingsFile) string SettingsFile = ""; // SettingsFile: Custom settings file from \Files\PS_Settings\
+input(name=INPUT_DESCRIPTION_SettingsFile) string SettingsFile = ""; // SettingsFile: Custom settings file from \Files\QuickLot_Settings\
 input(name=INPUT_DESCRIPTION_PrefillAdditionalTPsBasedOnMain) bool PrefillAdditionalTPsBasedOnMain = true; // Prefill additional TPs based on Main?
 input(name=INPUT_DESCRIPTION_AskBeforeClosing) bool AskBeforeClosing = false; // Ask for confirmation before closing the panel?
 input(name=INPUT_DESCRIPTION_CapMaxPositionSizeBasedOnMargin) bool CapMaxPositionSizeBasedOnMargin = false; // Cap position size based on available margin?
@@ -256,7 +264,7 @@ int OnInit()
     if (DeinitializationReason != REASON_CHARTCHANGE) ExtDialog = new CPositionSizeCalculator; // Create the panel only if it is not a symbol/timeframe change.
     else OldTakeProfitsNumber = sets.TakeProfitsNumber; // Will be used to resize the panel if needed when switching symbols in some modes.
 
-    MathSrand(GetTickCount() + 293029); // Used by CreateInstanceId() in Dialog.mqh (standard library). Keep the second number unique across other panel indicators/EAs.
+    MathSrand(GetTickCount() + 293041); // Used by CreateInstanceId() in Dialog.mqh (standard library). Keep the second number unique across other panel indicators/EAs.
     
     if (SettingsFile != "") // Load a custom settings file if given via input parameters.
     {
@@ -265,7 +273,7 @@ int OnInit()
 
     Dont_Move_the_Panel_to_Default_Corner_X_Y = true;
     
-    PanelCaptionBase = "Position Sizer (ver. " + VERSION + ")";
+    PanelCaptionBase = PANEL_NAME + " (ver. " + VERSION + ")";
 
     // Symbol changed.
     if ((DeinitializationReason == REASON_CHARTCHANGE) && (OldSymbol != _Symbol))
@@ -340,7 +348,8 @@ int OnInit()
         sets.IncludeDirections = DefaultIncludeDirections; // Include all trade directions in portfolio risk calculation?
         sets.HideAccSize = HideAccSize; // If true, account size line will not be shown.
         sets.ShowLines = DefaultShowLines;
-        sets.SelectedTab = MainTab;
+        if (StartInCompactView) sets.SelectedTab = CompactTab;
+        else sets.SelectedTab = MainTab;
         sets.CustomLeverage = DefaultCustomLeverage;
         sets.MagicNumber = DefaultMagicNumber;
         sets.Commentary = DefaultCommentary;
@@ -413,7 +422,7 @@ int OnInit()
 
     if (DeinitializationReason != REASON_CHARTCHANGE)
     {
-        if (!ExtDialog.Create(0, "Position Sizer (ver. " + VERSION + ")", 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED;
+        if (!ExtDialog.Create(0, PANEL_NAME + " (ver. " + VERSION + ")", 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED;
         ExtDialog.Run();
 
         // No ini file - move the panel according to the inputs.
@@ -614,9 +623,13 @@ int OnInit()
             }
         }
     }
+    ExtDialog.ApplyViewColors(); // The compact view has its own colors, which the loop above overwrites.
 
     // If symbol change with a reset was enacted.
     if (is_InitControlsValues_required) ExtDialog.InitControlsValues();
+
+    // Compact view: add a TP line on load if there is none. Done in RefreshValues() once the levels are known.
+    if ((CompactAutoTP) && (DeinitializationReason != REASON_CHARTCHANGE)) CompactAutoTPPending = true;
 
     return INIT_SUCCEEDED;
 }
@@ -640,7 +653,7 @@ void OnDeinit(const int reason)
     }
     
     // It is deinitialization due to input parameters change - save current parameters values (that are also changed via panel) to global variables.
-    if (reason == REASON_PARAMETERS) GlobalVariableSet("PS-" + IntegerToString(ChartID()) + "-Parameters", 1);
+    if (reason == REASON_PARAMETERS) GlobalVariableSet("QL-" + IntegerToString(ChartID()) + "-Parameters", 1);
 
     if ((reason != REASON_CHARTCHANGE) && (reason != REASON_REMOVE) && (reason != REASON_PROGRAM))
     {
@@ -805,6 +818,7 @@ void OnChartEvent(const int id,
         {
             ExtDialog.OnClickEdtTradingTPEdit1();
         }
+        else ExtDialog.ProcessCompactObjectClick(sparam); // Edits of the compact view.
     }
 
     if (id == CHARTEVENT_CLICK) // Avoid "sticking" of xxxLineIsBeingMoved variables.
@@ -1074,7 +1088,11 @@ void OnChartEvent(const int id,
         if (sparam == ObjectPrefix + "StopPriceLine") StopPriceLineIsBeingMoved = false; // In any case ending moving state for the stop price line.
         if (StringFind(sparam, ObjectPrefix + "TakeProfitLine") != -1) ArrayInitialize(TakeProfitLineIsBeingMoved, false); // In any case ending moving state for the take-profit line.
 
-        if (id == CHARTEVENT_CHART_CHANGE) ChartWidth = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+        if (id == CHARTEVENT_CHART_CHANGE)
+        {
+            ChartWidth = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+            ExtDialog.RefreshCompactTheme(); // The chart's background color might have changed.
+        }
         else ExtDialog.RefreshValues();
 
         static bool prev_chart_on_top = false;
