@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.02"
+#define VERSION "1.03"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -80,9 +80,9 @@ input(name=INPUT_DESCRIPTION_stoploss_line_style) ENUM_LINE_STYLE stoploss_line_
 input(name=INPUT_DESCRIPTION_takeprofit_line_style) ENUM_LINE_STYLE takeprofit_line_style = STYLE_SOLID; // Take-Profit Line Style
 input(name=INPUT_DESCRIPTION_stopprice_line_style) ENUM_LINE_STYLE stopprice_line_style = STYLE_DOT; // Stop Price Line Style
 input(name=INPUT_DESCRIPTION_be_line_style) ENUM_LINE_STYLE be_line_style = STYLE_DOT; // BE Line Style
-input(name=INPUT_DESCRIPTION_entry_line_width) uint entry_line_width = 1; // Entry Line Width
-input(name=INPUT_DESCRIPTION_stoploss_line_width) uint stoploss_line_width = 1; // Stop-Loss Line Width
-input(name=INPUT_DESCRIPTION_takeprofit_line_width) uint takeprofit_line_width = 1; // Take-Profit Line Width
+input(name=INPUT_DESCRIPTION_entry_line_width) uint entry_line_width = 2; // Entry Line Width
+input(name=INPUT_DESCRIPTION_stoploss_line_width) uint stoploss_line_width = 2; // Stop-Loss Line Width
+input(name=INPUT_DESCRIPTION_takeprofit_line_width) uint takeprofit_line_width = 2; // Take-Profit Line Width
 input(name=INPUT_DESCRIPTION_stopprice_line_width) uint stopprice_line_width = 1; // Stop Price Line Width
 input(name=INPUT_DESCRIPTION_be_line_width) uint be_line_width = 1; // BE Line Width
 input group INPUT_GROUP_DESCRIPTION_DEFAULTS
