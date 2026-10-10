@@ -35,7 +35,8 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.00. The panel caption and English messages are renamed. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.01. The panel caption and English messages are renamed. |
+| Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
 | New inputs (Compactness group) | `StartInCompactView` (true), `CompactTheme` (Auto/Light/Dark; Auto follows the chart background), `CompactAutoTP` (true: adds a TP of TP Multiplier × SL distance when the compact view loads without a TP). |
@@ -73,7 +74,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - The `QL-` global variable.
 
 **`QuickLot Panel.mq5`**
-- Header, `PANEL_NAME`, `VERSION`.
+- Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`.
 - `#include "CompactView.mqh"`.
 - The 3 compact inputs and `ObjectPrefix = "QL_"`.
 - The `SelectedTab` default.
