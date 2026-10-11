@@ -69,6 +69,14 @@ void DoTrade()
 
     if (sets.CommentAutoSuffix) Commentary += IntegerToString((int)TimeLocal());
 
+    // Chart timeframe goes first, so that the broker's comment length limit (usually 31 characters) doesn't cut it off.
+    if (CommentTimeframe)
+    {
+        string timeframe = StringSubstr(EnumToString((ENUM_TIMEFRAMES)Period()), 7); // PERIOD_H1 -> H1.
+        if (Commentary != "") Commentary = timeframe + " " + Commentary;
+        else Commentary = timeframe;
+    }
+
     // Fuses' checks:
 
     if ((sets.TakeProfitsNumber == 1) || (AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_NETTING))

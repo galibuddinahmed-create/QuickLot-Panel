@@ -30,7 +30,7 @@
 #define TRANSLATION_COMPACT_LABEL_COMMENT "Comment"
 #endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
-#define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). Most brokers keep up to 31 characters."
+#define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). The chart timeframe is added in front automatically. Most brokers keep up to 31 characters."
 #endif
 #ifndef TRANSLATION_COMPACT_LABEL_POINTS
 #define TRANSLATION_COMPACT_LABEL_POINTS "pts"

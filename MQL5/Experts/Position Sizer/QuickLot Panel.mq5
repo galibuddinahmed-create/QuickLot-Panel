@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.03"
+#define VERSION "1.04"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -63,16 +63,16 @@ input bool StartInCompactView = true; // StartInCompactView: Start with the comp
 input COMPACT_THEME CompactTheme = COMPACT_THEME_AUTO; // CompactTheme: Color theme of the compact view.
 input bool CompactAutoTP = true; // CompactAutoTP: Add a TP (TP Multiplier x SL) when the compact view loads without one?
 input group INPUT_GROUP_DESCRIPTION_FONTS
-input(name=INPUT_DESCRIPTION_sl_label_font_color) color sl_label_font_color = clrGreen; // SL Label Color
-input(name=INPUT_DESCRIPTION_tp_label_font_color) color tp_label_font_color = clrGoldenrod; // TP Label Color
+input(name=INPUT_DESCRIPTION_sl_label_font_color) color sl_label_font_color = clrRed; // SL Label Color
+input(name=INPUT_DESCRIPTION_tp_label_font_color) color tp_label_font_color = clrLimeGreen; // TP Label Color
 input(name=INPUT_DESCRIPTION_sp_label_font_color) color sp_label_font_color = clrPurple; // Stop Price Label Color
-input(name=INPUT_DESCRIPTION_entry_label_font_color) color entry_label_font_color = clrBlue; // Entry Label Font Color
+input(name=INPUT_DESCRIPTION_entry_label_font_color) color entry_label_font_color = clrDodgerBlue; // Entry Label Font Color
 input(name=INPUT_DESCRIPTION_font_size) uint font_size = 13; // Labels Font Size
 input(name=INPUT_DESCRIPTION_font_face) string font_face = "Courier"; // Labels Font Face
 input group INPUT_GROUP_DESCRIPTION_LINES
-input(name=INPUT_DESCRIPTION_entry_line_color) color entry_line_color = clrBlue; // Entry Line Color
-input(name=INPUT_DESCRIPTION_stoploss_line_color) color stoploss_line_color = clrGreen; // Stop-Loss Line Color
-input(name=INPUT_DESCRIPTION_takeprofit_line_color) color takeprofit_line_color = clrGoldenrod; // Take-Profit Line Color
+input(name=INPUT_DESCRIPTION_entry_line_color) color entry_line_color = clrDodgerBlue; // Entry Line Color
+input(name=INPUT_DESCRIPTION_stoploss_line_color) color stoploss_line_color = clrRed; // Stop-Loss Line Color
+input(name=INPUT_DESCRIPTION_takeprofit_line_color) color takeprofit_line_color = clrLimeGreen; // Take-Profit Line Color
 input(name=INPUT_DESCRIPTION_stopprice_line_color) color stopprice_line_color = clrPurple; // Stop Price Line Color
 input(name=INPUT_DESCRIPTION_be_line_color) color be_line_color = clrNONE; // BE Line Color
 input(name=INPUT_DESCRIPTION_entry_line_style) ENUM_LINE_STYLE entry_line_style = STYLE_SOLID; // Entry Line Style
@@ -117,6 +117,7 @@ input(name=INPUT_DESCRIPTION_DefaultMagicNumber) int DefaultMagicNumber = 202205
 input(name=INPUT_DESCRIPTION_DefaultCommentary) string DefaultCommentary = ""; // Commentary: Default order comment for Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultCommentAutoSuffix) bool DefaultCommentAutoSuffix = false; // AutoSuffix: Automatic suffix for order comment in Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultCommentBalance) bool DefaultCommentBalance = false; // CommentBalance: Add current balance in front of order comment?
+input bool CommentTimeframe = true; // CommentTimeframe: Start order comments with the chart's timeframe (e.g. H1)?
 input(name=INPUT_DESCRIPTION_DefaultDisableTradingWhenLinesAreHidden) bool DefaultDisableTradingWhenLinesAreHidden = false; // DisableTradingWhenLinesAreHidden: for Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultMaxSlippage) int DefaultMaxSlippage = 0; // MaxSlippage: Maximum slippage for Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultMaxSpread) int DefaultMaxSpread = 0; // MaxSpread: Maximum spread for Trading tab.

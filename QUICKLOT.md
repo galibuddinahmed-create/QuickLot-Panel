@@ -36,10 +36,10 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.03. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.04. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
 | Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
-| Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). |
-| Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). |
+| Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
+| Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). The new input `CommentTimeframe` (true) starts every order comment with the chart timeframe, e.g. `H1 breakout` (in `DoTrade()`, `Position Sizer Trading.mqh`). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
 | New inputs (Compactness group) | `StartInCompactView` (true), `CompactTheme` (Auto/Light/Dark; Auto follows the chart background), `CompactAutoTP` (true: adds a TP of TP Multiplier × SL distance when the compact view loads without a TP). |
@@ -77,7 +77,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - The `QL-` global variable.
 
 **`QuickLot Panel.mq5`**
-- Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`, line widths of 2.
+- Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`, line widths of 2, line and label colors, the `CommentTimeframe` input.
 - `ExtDialog.Create(0, PANEL_NAME, ...)`, without the version.
 - `#include "CompactView.mqh"`.
 - The 3 compact inputs and `ObjectPrefix = "QL_"`.
@@ -87,6 +87,9 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - `ProcessCompactObjectClick()` in `OnChartEvent`.
 - `RefreshCompactTheme()` on chart change.
 - `CompactAutoTPPending` at the end of `OnInit()`.
+
+**`Position Sizer Trading.mqh`**
+- `DoTrade()`: the `CommentTimeframe` block after the comment is built.
 
 **`Defines.mqh`**
 - `CompactTab`, `COMPACT_THEME`, `CompactPalette`, settings macros.
