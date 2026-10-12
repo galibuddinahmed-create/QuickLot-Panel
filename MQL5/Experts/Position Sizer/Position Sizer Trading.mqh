@@ -34,7 +34,11 @@ void DoTrade()
         Alert(TRANSLATION_MESSAGE_STOPLOSS_PROBLEM + ": " + WarningSL);
         return;
     }
-    
+
+    // QuickLot Panel: warn before sending outside the trading session (QuickLotTrading.mqh); failed sends get an alert at the end.
+    if (!ConfirmTradingSession()) return;
+    RecordOrderError("", 0);
+
     if (OutputPositionSize <= 0)
     {
         Alert(TRANSLATION_MESSAGE_WRONG_POSITION_SIZE_VALUE);
@@ -552,6 +556,7 @@ void DoTrade()
                 if (!Trade.OrderOpen(SymbolForTrading, ot, sub_position_size, sets.EntryType == StopLimit ? sets.EntryLevel : 0, sets.EntryType == StopLimit ? sets.StopPriceLevel : sets.EntryLevel, sl, tp, expiry_type, expiry, Commentary))
                 {
                     Print(TRANSLATION_MESSAGE_ERROR_SENDING_ORDER + ": ", Trade.ResultRetcodeDescription() + ".");
+                    RecordOrderError(Trade.ResultRetcodeDescription(), Trade.ResultRetcode());
                     isOrderPlacementFailing = true;
                 }
                 else
@@ -672,6 +677,7 @@ void DoTrade()
                 if (!Trade.PositionOpen(SymbolForTrading, ot, sub_position_size, sets.EntryLevel, order_sl, order_tp, Commentary))
                 {
                     Print(TRANSLATION_MESSAGE_ERROR_SENDING_ORDER + ": ", Trade.ResultRetcodeDescription() + ".");
+                    RecordOrderError(Trade.ResultRetcodeDescription(), Trade.ResultRetcode());
                     isOrderPlacementFailing = true;
                 }
                 else
@@ -681,6 +687,7 @@ void DoTrade()
                     if ((Trade.ResultRetcode() != TRADE_RETCODE_PLACED) && (Trade.ResultRetcode() != TRADE_RETCODE_DONE) && (Trade.ResultRetcode() != TRADE_RETCODE_DONE_PARTIAL))
                     {
                         Print(TRANSLATION_MESSAGE_ERROR_OPENING_POSITION + ". " + TRANSLATION_MESSAGE_RETURN_CODE + ": ", Trade.ResultRetcodeDescription());
+                        RecordOrderError(Trade.ResultRetcodeDescription(), Trade.ResultRetcode());
                         isOrderPlacementFailing = true;
                         break;
                     }
@@ -743,6 +750,7 @@ void DoTrade()
         }
     }    
         
+    AlertOrderErrors(); // QuickLot Panel: rejected orders are shown in an alert, not just in the Experts log.
     if (!DisableTradingSounds) PlaySound((isOrderPlacementFailing) || (!AtLeastOneOrderExecuted) ? "timeout.wav" : "ok.wav");
 }
 
