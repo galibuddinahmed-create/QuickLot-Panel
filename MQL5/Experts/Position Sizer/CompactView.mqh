@@ -38,6 +38,12 @@
 #ifndef TRANSLATION_COMPACT_MESSAGE_NOT_SENT_NO_PRICE
 #define TRANSLATION_COMPACT_MESSAGE_NOT_SENT_NO_PRICE "was NOT sent: no current price for the symbol."
 #endif
+#ifndef TRANSLATION_COMPACT_LABEL_SPREAD
+#define TRANSLATION_COMPACT_LABEL_SPREAD "spread"
+#endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_SPREAD
+#define TRANSLATION_COMPACT_TOOLTIP_SPREAD "Current spread, in points"
+#endif
 #ifndef TRANSLATION_COMPACT_LABEL_POINTS
 #define TRANSLATION_COMPACT_LABEL_POINTS "pts"
 #endif
@@ -170,7 +176,9 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     int edit_x = pad + label_width + CMP_S(2);
     int info_x = edit_x + edit_width + CMP_S(6);
     int right = client_width - pad;
-    int half = (right - pad - CMP_S(4)) / 2;
+    int spread_width = CMP_S(36); // Between the BUY and SELL buttons, like in MetaTrader's one-click trading panel.
+    int half = (right - pad - spread_width) / 2;
+    int spread_center = pad + half + spread_width / 2;
 
     // Initial positions. LayoutCompact() rearranges the rows depending on the order type.
     int y = pad;
@@ -199,6 +207,8 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     y += row_height + gap;
     if (!ButtonCreate(CompactTabList, m_CmpBtnBuy, pad, y, pad + half, y + button_height, "m_CmpBtnBuy", TRANSLATION_COMPACT_BUTTON_BUY, TRANSLATION_COMPACT_TOOLTIP_BUY))                         return false;
     if (!ButtonCreate(CompactTabList, m_CmpBtnSell, right - half, y, right, y + button_height, "m_CmpBtnSell", TRANSLATION_COMPACT_BUTTON_SELL, TRANSLATION_COMPACT_TOOLTIP_SELL))                return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblSpreadCaption, spread_center, y, spread_center + 1, y + button_height / 2, "m_CmpLblSpreadCaption", TRANSLATION_COMPACT_LABEL_SPREAD, TRANSLATION_COMPACT_TOOLTIP_SPREAD)) return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblSpread, spread_center, y, spread_center + 1, y + button_height, "m_CmpLblSpread", "", TRANSLATION_COMPACT_TOOLTIP_SPREAD))                       return false;
     y += button_height + gap;
     if (!ButtonCreate(CompactTabList, m_CmpBtnLines, pad, y, pad + CMP_S(72), y + row_height, "m_CmpBtnLines", TRANSLATION_BUTTON_HIDE_LINES))                                                      return false;
     if (!ButtonCreate(CompactTabList, m_CmpBtnOrderType, pad + CMP_S(76), y, pad + CMP_S(146), y + row_height, "m_CmpBtnOrderType", TRANSLATION_BUTTON_ORDER_TYPE_INSTANT, TRANSLATION_COMPACT_TOOLTIP_ORDER_TYPE)) return false;
@@ -222,6 +232,12 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     m_CmpBtnSell.FontSize(9);
     m_CmpBtnSettings.Font("Segoe UI Symbol"); // Has the gear glyph.
     m_CmpBtnSettings.FontSize(10);
+    m_CmpLblSpreadCaption.FontSize(7);
+    m_CmpLblSpread.Font(COMPACT_FONT_BOLD);
+    m_CmpLblSpread.FontSize(9);
+    // Both spread labels are centered on their X coordinate.
+    ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpreadCaption", OBJPROP_ANCHOR, ANCHOR_UPPER);
+    ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpread", OBJPROP_ANCHOR, ANCHOR_UPPER);
 
     m_CmpEdtEntry.TextAlign(ALIGN_RIGHT);
     m_CmpEdtRisk.TextAlign(ALIGN_RIGHT);
@@ -312,6 +328,8 @@ int CPositionSizeCalculator::LayoutCompact()
     y += row_height + gap + CMP_S(2);
     m_CmpBtnBuy.Move(m_CmpBtnBuy.Left(), y);
     m_CmpBtnSell.Move(m_CmpBtnSell.Left(), y);
+    m_CmpLblSpreadCaption.Move(m_CmpLblSpreadCaption.Left(), y + CMP_S(1));
+    m_CmpLblSpread.Move(m_CmpLblSpread.Left(), y + CMP_S(10));
     y += button_height + gap + CMP_S(2);
     m_CmpBtnLines.Move(m_CmpBtnLines.Left(), y);
     m_CmpBtnOrderType.Move(m_CmpBtnOrderType.Left(), y);
@@ -399,6 +417,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
     //=== Order comment
     if (!m_CmpEdtComment.PropFlags()) m_CmpEdtComment.Text(sets.Commentary);
 
+    //=== Current spread, in points
+    m_CmpLblSpread.Text(IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD)));
+
     //=== Buttons
     // The side of the current setup is in full color; the other side is muted.
     color buy_bg = m_CmpPalette.buy, sell_bg = m_CmpPalette.sell;
@@ -456,6 +477,8 @@ void CPositionSizeCalculator::ApplyViewColors()
     m_CmpLblSL.Color(m_CmpPalette.muted);
     m_CmpLblLots.Color(m_CmpPalette.muted);
     m_CmpLblComment.Color(m_CmpPalette.muted);
+    m_CmpLblSpreadCaption.Color(m_CmpPalette.muted);
+    m_CmpLblSpread.Color(m_CmpPalette.text);
     m_CmpLblEntryInfo.Color(m_CmpPalette.muted);
     m_CmpLblRiskInfo.Color(m_CmpPalette.muted);
     m_CmpLblSLInfo.Color(m_CmpPalette.muted);

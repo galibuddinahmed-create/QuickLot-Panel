@@ -10,7 +10,8 @@ QuickLot Panel is a MetaTrader 5 expert advisor based on [Position Sizer 3.16c](
 │ [TP]   [ 1.08900 ]  45 pts  │
 │ Lots     0.40     R:R 1.80  │
 │ Comment [ breakout setup   ]│
-│ [    BUY    ] [    SELL    ]│
+│ [   BUY   ] spread [  SELL  ]│  ← live spread in points
+│ [         ]   12   [        ]│
 │ [Hide lines] [Instant]  [⚙] │
 └─────────────────────────────┘
 ```
@@ -36,11 +37,12 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.08. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.09. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
 | Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
 | Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
 | Hotkeys | Off by default. The new input `EnableHotkeys` (false, in the Keyboard shortcuts group) gates the whole `CHARTEVENT_KEYDOWN` block. The individual key inputs only matter when it is on. |
 | Market hours and rejections | New file `QuickLotTrading.mqh`. Before sending, `DoTrade()` calls `ConfirmTradingSession()`: outside the symbol's trading session (from its session table) a Yes/No warning shows when trading resumes, in local time, with No as the default. Failed sends are recorded with `RecordOrderError()`, and `AlertOrderErrors()` shows them in an alert at the end of `DoTrade()`. |
+| Spread | The compact view shows the current spread in points (`SYMBOL_SPREAD` of the trading symbol) between the BUY and SELL buttons, updated with every refresh. |
 | Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). The new input `CommentTimeframe` (true) starts every order comment with the chart timeframe, e.g. `H1 breakout` (in `DoTrade()`, `Position Sizer Trading.mqh`). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |

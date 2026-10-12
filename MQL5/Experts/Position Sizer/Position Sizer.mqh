@@ -41,7 +41,7 @@ private:
     // Compact view (see CompactView.mqh).
     CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_BtnCompactView;
     CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment;
-    CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment;
+    CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
     bool             m_CmpIsDark;
