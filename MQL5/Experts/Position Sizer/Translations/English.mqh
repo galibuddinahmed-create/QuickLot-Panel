@@ -1,7 +1,7 @@
 #define DESCRIPTION_LINE_1 "Calculates risk-based position size for your account."
 #define DESCRIPTION_LINE_2 "Allows trade execution based on the calculation results.\r\n"
 #define DESCRIPTION_LINE_3 "WARNING: No warranty. This EA is offered \"as is\". Use at your own risk.\r\n"
-#define DESCRIPTION_LINE_4 "Note: Pressing Shift+T will open a trade."
+#define DESCRIPTION_LINE_4 "Note: Keyboard shortcuts are off unless EnableHotkeys is turned on."
 
 // Tabs
 #define TRANSLATION_TAB_BUTTON_MAIN "Main"

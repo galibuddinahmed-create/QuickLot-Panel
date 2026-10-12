@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.06"
+#define VERSION "1.07"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -151,6 +151,7 @@ input(name=INPUT_DESCRIPTION_DefaultStopLimitDistanceInPoints) bool DefaultStopL
 input(name=INPUT_DESCRIPTION_DefaultMarginUtilizationBase) MARGIN_UTILIZATION_BASE DefaultMarginUtilizationBase = MUB_BALANCE; // Margin utilization base.
 input(name=INPUT_DESCRIPTION_DefaultMUBStartingBalance) double DefaultMUBStartingBalance = 0; // Starting balance for margin utilization base.
 input group INPUT_GROUP_DESCRIPTION_KEYBOARD_SHORTCUTS
+input bool EnableHotkeys = false; // EnableHotkeys: Turn on the keyboard shortcuts below? (Off: no key does anything.)
 input string ____ = INPUT_DESCRIPTION_____;
 input(name=INPUT_DESCRIPTION_TradeHotKey) string TradeHotKey = "Shift+T"; // TradeHotKey: Execute a trade.
 input(name=INPUT_DESCRIPTION_SwitchOrderTypeHotKey) string SwitchOrderTypeHotKey = "O"; // SwitchOrderTypeHotKey: Switch order type.
@@ -903,7 +904,7 @@ void OnChartEvent(const int id,
     }
     else if (id == CHARTEVENT_OBJECT_ENDEDIT) PanelEditActive = false;
 
-    if ((id == CHARTEVENT_KEYDOWN) && (!PanelEditActive)) // Typing into the panel's fields must not trigger hotkeys (e.g., Shift+T would open a trade, Tab would flip the direction).
+    if ((id == CHARTEVENT_KEYDOWN) && (EnableHotkeys) && (!PanelEditActive)) // Hotkeys are off by default. Typing into the panel's fields must never trigger them (e.g., Shift+T would open a trade, Tab would flip the direction).
     {
         short key = (short)lparam;
         if (key < 65 || (key > 90 && key < 97) || key > 122) // Not a capital or normal letter.
