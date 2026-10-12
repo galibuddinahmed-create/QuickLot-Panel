@@ -32,6 +32,12 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
 #define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). The chart timeframe is added in front automatically. Most brokers keep up to 31 characters."
 #endif
+#ifndef TRANSLATION_COMPACT_MESSAGE_NOT_SENT_WRONG_SIDE
+#define TRANSLATION_COMPACT_MESSAGE_NOT_SENT_WRONG_SIDE "was NOT sent: the stop-loss could not be placed on the correct side of the entry. Check the SL line and try again."
+#endif
+#ifndef TRANSLATION_COMPACT_MESSAGE_NOT_SENT_NO_PRICE
+#define TRANSLATION_COMPACT_MESSAGE_NOT_SENT_NO_PRICE "was NOT sent: no current price for the symbol."
+#endif
 #ifndef TRANSLATION_COMPACT_LABEL_POINTS
 #define TRANSLATION_COMPACT_LABEL_POINTS "pts"
 #endif
@@ -546,10 +552,78 @@ void CPositionSizeCalculator::SwitchToCompactView()
     RefreshValues();
 }
 
+// BUY/SELL. The trade direction in Position Sizer follows the SL line (below the entry = buy, above = sell), so the lines are put
+// on the correct sides for the requested direction first: a level on the wrong side is mirrored to the right side at the same
+// distance, while a level that is already on the right side stays where the trader put it. Nothing is sent if the result doesn't match.
 void CPositionSizeCalculator::ExecuteCompactTrade(const TRADE_DIRECTION direction)
 {
-    if (sets.TradeDirection != direction) SwitchEntryDirection(); // Mirrors SL/TP to the other side of the entry and recalculates the position size.
+    string button = TRANSLATION_COMPACT_BUTTON_BUY;
+    if (direction == Short) button = TRANSLATION_COMPACT_BUTTON_SELL;
+
+    RefreshValues(); // Levels and direction exactly as the lines are now.
+
+    if (((ShowATROptions) && (sets.ATRMultiplierSL > 0)) || (sets.EntryType == StopLimit))
+    {
+        // ATR-based stop-loss and stop-limit orders have extra levels that the standard direction switch takes care of.
+        if (sets.TradeDirection != direction) SwitchEntryDirection();
+    }
+    else
+    {
+        double entry = sets.EntryLevel;
+        if (sets.EntryType == Instant)
+        {
+            if (direction == Long) entry = SymbolInfoDouble(SymbolForTrading, SYMBOL_ASK);
+            else entry = SymbolInfoDouble(SymbolForTrading, SYMBOL_BID);
+        }
+        if (entry <= 0)
+        {
+            Alert(PANEL_NAME + ": " + button + " " + TRANSLATION_COMPACT_MESSAGE_NOT_SENT_NO_PRICE);
+            return;
+        }
+        double side = 1; // Take-profit side relative to the entry: above for buys. The stop-loss goes to the opposite side.
+        if (direction == Short) side = -1;
+
+        double sl = sets.StopLossLevel;
+        if ((sl - entry) * side >= 0) sl = NormalizeDouble(entry - side * MathAbs(sets.EntryLevel - sl), _Digits);
+        double tp = sets.TakeProfitLevel;
+        if ((tp != 0) && ((tp - entry) * side <= 0)) tp = NormalizeDouble(entry + side * MathAbs(sets.EntryLevel - tp), _Digits);
+        for (int i = 1; i < sets.TakeProfitsNumber; i++)
+        {
+            if ((sets.TP[i] != 0) && ((sets.TP[i] - entry) * side <= 0)) sets.TP[i] = NormalizeDouble(entry + side * MathAbs(sets.EntryLevel - sets.TP[i]), _Digits);
+            ObjectSetDouble(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_PRICE, sets.TP[i]);
+        }
+
+        sets.TradeDirection = direction;
+        if (sets.EntryType == Instant) sets.EntryLevel = entry;
+        sets.StopLossLevel = sl;
+        if (sets.SLDistanceInPoints) sets.StopLoss = (int)MathRound(MathAbs(entry - sl) / _Point);
+        ObjectSetDouble(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_PRICE, sl);
+        if (tp != 0)
+        {
+            sets.TakeProfitLevel = tp;
+            if (sets.TPDistanceInPoints) sets.TakeProfit = (int)MathRound(MathAbs(tp - entry) / _Point);
+            ObjectSetDouble(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_PRICE, tp);
+        }
+        RefreshValues();
+    }
+
+    // Final check: DoTrade() opens a sell only if the stop-loss is above the entry (and uses the panel's direction for pending orders).
+    bool sl_on_correct_side = (sets.StopLossLevel < sets.EntryLevel);
+    if (direction == Short) sl_on_correct_side = (sets.StopLossLevel > sets.EntryLevel);
+    if ((sets.TradeDirection != direction) || (!sl_on_correct_side))
+    {
+        Alert(PANEL_NAME + ": " + button + " " + TRANSLATION_COMPACT_MESSAGE_NOT_SENT_WRONG_SIDE);
+        return;
+    }
+    Print(PANEL_NAME + ": " + button + " - entry ", DoubleToString(sets.EntryLevel, _Digits), ", SL ", DoubleToString(sets.StopLossLevel, _Digits), ", TP ", DoubleToString(sets.TakeProfitLevel, _Digits), ".");
+    ChartRedraw();
     DoTrade(); // Asks for confirmation if it's enabled in the Trading tab.
+}
+
+// True while one of the compact view's edits is being typed in. Hotkeys are ignored then.
+bool CPositionSizeCalculator::IsCompactEditing()
+{
+    return ((m_CmpEdtEntry.PropFlags() != 0) || (m_CmpEdtRisk.PropFlags() != 0) || (m_CmpEdtSL.PropFlags() != 0) || (m_CmpEdtTP.PropFlags() != 0) || (m_CmpEdtComment.PropFlags() != 0));
 }
 
 void CPositionSizeCalculator::OnClickBtnCmpBuy()

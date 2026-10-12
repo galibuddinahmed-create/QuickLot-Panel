@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.04"
+#define VERSION "1.05"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -895,7 +895,7 @@ void OnChartEvent(const int id,
         }
     }
 
-    if (id == CHARTEVENT_KEYDOWN)
+    if ((id == CHARTEVENT_KEYDOWN) && (!ExtDialog.IsCompactEditing())) // Typing into the compact view's fields must not trigger hotkeys (e.g., Shift+T would open a trade).
     {
         short key = (short)lparam;
         if (key < 65 || (key > 90 && key < 97) || key > 122) // Not a capital or normal letter.
