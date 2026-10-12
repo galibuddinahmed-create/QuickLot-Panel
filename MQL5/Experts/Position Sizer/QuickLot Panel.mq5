@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.05"
+#define VERSION "1.06"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -212,6 +212,7 @@ int Mouse_Last_X = 0, Mouse_Last_Y = 0; // For SL/TP hotkeys.
 color LongButtonColorAdjusted, ShortButtonColorAdjusted, TradeButtonColorAdjusted; // Based on the DarkMode setting.
 bool DetectedColorMode;
 HotkeyDef Hotkeys[HK_COUNT];
+bool PanelEditActive = false; // True while one of the panel's edit fields is being typed in - hotkeys are ignored then.
 
 int OnInit()
 {
@@ -895,7 +896,14 @@ void OnChartEvent(const int id,
         }
     }
 
-    if ((id == CHARTEVENT_KEYDOWN) && (!ExtDialog.IsCompactEditing())) // Typing into the compact view's fields must not trigger hotkeys (e.g., Shift+T would open a trade).
+    // Track whether one of the panel's edit fields is being typed in: from a click on an editable field until its editing ends (or another object is clicked).
+    if (id == CHARTEVENT_OBJECT_CLICK)
+    {
+        PanelEditActive = ((StringFind(sparam, ExtDialog.Name()) == 0) && (ObjectGetInteger(ChartID(), sparam, OBJPROP_TYPE) == OBJ_EDIT) && (!ObjectGetInteger(ChartID(), sparam, OBJPROP_READONLY)));
+    }
+    else if (id == CHARTEVENT_OBJECT_ENDEDIT) PanelEditActive = false;
+
+    if ((id == CHARTEVENT_KEYDOWN) && (!PanelEditActive)) // Typing into the panel's fields must not trigger hotkeys (e.g., Shift+T would open a trade, Tab would flip the direction).
     {
         short key = (short)lparam;
         if (key < 65 || (key > 90 && key < 97) || key > 122) // Not a capital or normal letter.

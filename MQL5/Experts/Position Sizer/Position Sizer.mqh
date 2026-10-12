@@ -145,7 +145,6 @@ public:
             void     RefreshCompactTheme();
             void     ProcessCompactObjectClick(const string sparam);
             void     ProcessCompactAutoTP();
-            bool     IsCompactEditing();
 private:
 
     virtual void     ShowMain();

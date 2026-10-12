@@ -620,12 +620,6 @@ void CPositionSizeCalculator::ExecuteCompactTrade(const TRADE_DIRECTION directio
     DoTrade(); // Asks for confirmation if it's enabled in the Trading tab.
 }
 
-// True while one of the compact view's edits is being typed in. Hotkeys are ignored then.
-bool CPositionSizeCalculator::IsCompactEditing()
-{
-    return ((m_CmpEdtEntry.PropFlags() != 0) || (m_CmpEdtRisk.PropFlags() != 0) || (m_CmpEdtSL.PropFlags() != 0) || (m_CmpEdtTP.PropFlags() != 0) || (m_CmpEdtComment.PropFlags() != 0));
-}
-
 void CPositionSizeCalculator::OnClickBtnCmpBuy()
 {
     ExecuteCompactTrade(Long);
