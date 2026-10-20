@@ -9,6 +9,7 @@ QuickLot Panel is a MetaTrader 5 expert advisor based on [Position Sizer 3.16c](
 │ SL     [ 1.08200 ]  25 pts  │
 │ [TP]   [ 1.08900 ]  45 pts  │
 │ Lots     0.40     R:R 1.80  │
+│ Comm.  [ 3.50 ] USD not sent│  ← or "from broker" (read-only)
 │ Comment [ breakout setup   ]│
 │ [   BUY   ] spread [  SELL  ]│  ← live spread in points
 │ [         ]   12   [        ]│
@@ -37,12 +38,13 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.09. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.10. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
 | Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
 | Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
 | Hotkeys | Off by default. The new input `EnableHotkeys` (false, in the Keyboard shortcuts group) gates the whole `CHARTEVENT_KEYDOWN` block. The individual key inputs only matter when it is on. |
 | Market hours and rejections | New file `QuickLotTrading.mqh`. Before sending, `DoTrade()` calls `ConfirmTradingSession()`: outside the symbol's trading session (from its session table) a Yes/No warning shows when trading resumes, in local time, with No as the default. Failed sends are recorded with `RecordOrderError()`, and `AlertOrderErrors()` shows them in an alert at the end of `DoTrade()`. |
 | Spread | The compact view shows the current spread in points (`SYMBOL_SPREAD` of the trading symbol) between the BUY and SELL buttons, updated with every refresh. |
+| Commission | New file `QuickLotCommission.mqh`. The compact view has a Comm. row that says whether the broker sends its commission. **from broker** (green): `SymbolInfoCommissions()` returned rules for the symbol, and the value is read-only. **not sent** (amber): the broker sent no rules, or fetching them failed, and the value can be typed in (one way, per lot). **manual**: the `AutoCommission` input is off. The Main tab's Commission field follows the same rule (`DisplayCommissionField()`). `CalculateAutoCommission()` returns -1 for "no rules" too, so the typed value is used instead of 0. The broker's value goes to `BrokerCommissionPerLot` (with `CommissionFromBroker`), and `sets.CommissionPerLot` / `sets.CommissionType` now hold only the typed commission. A typed commission is also saved to `MQL5\Files\QuickLot_Settings\Commissions.txt`, keyed by trade server and symbol, and new charts of that symbol start with it (`ApplyRememberedCommission()` in `CalculateCommission()`). |
 | Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). The new input `CommentTimeframe` (true) starts every order comment with the chart timeframe, e.g. `H1 breakout` (in `DoTrade()`, `Position Sizer Trading.mqh`). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
@@ -80,11 +82,12 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - `CompactTab` in the margin-calculation condition.
 - `SETTINGS_FOLDER` / `SETTINGS_LEGACY_PREFIX` paths.
 - The `QL-` global variable.
+- Commission: `DisplayCommissionField()` in `InitControlsValues()` and `DisplayValues()` (in place of the original field code). The `CommissionFromBroker` guards in `OnClickBtnCommissionType()` and `OnEndEditEdtCommissionSize()`, plus `RememberCommission()` in both. `CommissionPerLotInUse()` in `ProcessTPChange()`. `return -1` for "no rules" in `CalculateAutoCommission()`. In `CalculateCommission()`: `ApplyRememberedCommission()`, `CommissionFromBroker`, and `BrokerCommissionPerLot`, which no longer overwrites `sets.CommissionPerLot`.
 
 **`QuickLot Panel.mq5`**
 - Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`, line widths of 2, line and label colors, the `CommentTimeframe` input.
 - `ExtDialog.Create(0, PANEL_NAME, ...)`, without the version.
-- `#include "CompactView.mqh"` and `#include "QuickLotTrading.mqh"`, both before `Position Sizer Trading.mqh`.
+- `#include "CompactView.mqh"`, `#include "QuickLotCommission.mqh"` and `#include "QuickLotTrading.mqh"`, all before `Position Sizer Trading.mqh`.
 - The 3 compact inputs and `ObjectPrefix = "QL_"`.
 - The `SelectedTab` default.
 - The `MathSrand` seed.
@@ -99,6 +102,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - `DoTrade()`: `ConfirmTradingSession()` / `RecordOrderError("", 0)` after the SL warning check.
 - `DoTrade()`: `RecordOrderError(...)` at the three send-failure prints.
 - `DoTrade()`: `AlertOrderErrors()` before the final `PlaySound()`.
+- Break-even: `CommissionPerLotInUse()` in the `UseCommissionToSetTPDistance` condition.
 
 **`Defines.mqh`**
 - `CompactTab`, `COMPACT_THEME`, `CompactPalette`, settings macros.
@@ -114,5 +118,5 @@ Upstream renames its main file to `Position Sizer.mq5` again on every release. A
 ## Gotchas
 
 - **Line endings:** keep the files CRLF. In Git Bash, `sed -i` silently turns CRLF into LF. Use an editor, or run `unix2dos` afterwards.
-- **Compiling from the command line:** MetaEditor needs the source inside an `MQL5` folder, or `#resource` fails with error 313. Run `MetaEditor64.exe /compile:"<path>\QuickLot Panel.mq5" /log:"<log>"` from PowerShell (`Start-Process`).
+- **Compiling from the command line:** MetaEditor needs the source inside a terminal's own `MQL5` folder, or `#resource` fails with error 313. A copy under some other `MQL5\Experts` folder fails too, even with `/include:`. To test-compile, use a temporary folder in a terminal's `MQL5\Experts` and delete it afterwards. Run `MetaEditor64.exe /compile:"<path>\QuickLot Panel.mq5" /log:"<log>"` from PowerShell (`Start-Process`).
 - **Settings files** are per chart (`<Symbol><ChartID>.txt`). Removing the EA from a chart deletes its settings file.

@@ -29,6 +29,12 @@
 #ifndef TRANSLATION_COMPACT_LABEL_COMMENT
 #define TRANSLATION_COMPACT_LABEL_COMMENT "Comment"
 #endif
+#ifndef TRANSLATION_COMPACT_LABEL_COMMISSION
+#define TRANSLATION_COMPACT_LABEL_COMMISSION "Comm."
+#endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_COMMISSION
+#define TRANSLATION_COMPACT_TOOLTIP_COMMISSION "Commission per 1 lot, one way. The lot size and R:R include it."
+#endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
 #define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). The chart timeframe is added in front automatically. Most brokers keep up to 31 characters."
 #endif
@@ -173,6 +179,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     int client_width = CompactPanelWidth - 8; // Standard library's dialog border and client area offsets (not DPI-scaled).
     int pad = CMP_S(6), row_height = CMP_S(18), gap = CMP_S(3), button_height = CMP_S(24);
     int label_width = CMP_S(46), edit_width = CMP_S(86);
+    int commission_edit_width = CMP_S(54); // The rest of the edit column shows the commission's unit.
     int edit_x = pad + label_width + CMP_S(2);
     int info_x = edit_x + edit_width + CMP_S(6);
     int right = client_width - pad;
@@ -201,6 +208,11 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!LabelCreate(CompactTabList, m_CmpLblLots, pad, y, pad + label_width, y + row_height, "m_CmpLblLots", TRANSLATION_COMPACT_LABEL_LOTS))                                                     return false;
     if (!LabelCreate(CompactTabList, m_CmpLblLotsValue, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpLblLotsValue", ""))                                                                return false;
     if (!LabelCreate(CompactTabList, m_CmpLblRR, info_x, y, right, y + row_height, "m_CmpLblRR", ""))                                                                                            return false;
+    y += row_height + gap;
+    if (!LabelCreate(CompactTabList, m_CmpLblCommission, pad, y, pad + label_width, y + row_height, "m_CmpLblCommission", TRANSLATION_COMPACT_LABEL_COMMISSION, TRANSLATION_COMPACT_TOOLTIP_COMMISSION)) return false;
+    if (!EditCreate(CompactTabList, m_CmpEdtCommission, edit_x, y, edit_x + commission_edit_width, y + row_height, "m_CmpEdtCommission", "", TRANSLATION_COMPACT_TOOLTIP_COMMISSION))          return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblCommissionUnit, edit_x + commission_edit_width + CMP_S(3), y, edit_x + edit_width, y + row_height, "m_CmpLblCommissionUnit", ""))                 return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblCommissionInfo, info_x, y, right, y + row_height, "m_CmpLblCommissionInfo", ""))                                                                    return false;
     y += row_height + gap;
     if (!LabelCreate(CompactTabList, m_CmpLblComment, pad, y, pad + label_width, y + row_height, "m_CmpLblComment", TRANSLATION_COMPACT_LABEL_COMMENT))                                             return false;
     if (!EditCreate(CompactTabList, m_CmpEdtComment, edit_x, y, right, y + row_height, "m_CmpEdtComment", "", TRANSLATION_COMPACT_TOOLTIP_COMMENT))                                              return false;
@@ -243,6 +255,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     m_CmpEdtRisk.TextAlign(ALIGN_RIGHT);
     m_CmpEdtSL.TextAlign(ALIGN_RIGHT);
     m_CmpEdtTP.TextAlign(ALIGN_RIGHT);
+    m_CmpEdtCommission.TextAlign(ALIGN_RIGHT);
 
     return true;
 }
@@ -322,6 +335,11 @@ int CPositionSizeCalculator::LayoutCompact()
     m_CmpLblLots.Move(m_CmpLblLots.Left(), y + label_offset);
     m_CmpLblLotsValue.Move(m_CmpLblLotsValue.Left(), y + CMP_S(1)); // Larger font.
     m_CmpLblRR.Move(m_CmpLblRR.Left(), y + label_offset);
+    y += row_height + gap;
+    m_CmpLblCommission.Move(m_CmpLblCommission.Left(), y + label_offset);
+    m_CmpEdtCommission.Move(m_CmpEdtCommission.Left(), y);
+    m_CmpLblCommissionUnit.Move(m_CmpLblCommissionUnit.Left(), y + label_offset);
+    m_CmpLblCommissionInfo.Move(m_CmpLblCommissionInfo.Left(), y + label_offset);
     y += row_height + gap;
     m_CmpLblComment.Move(m_CmpLblComment.Left(), y + label_offset);
     m_CmpEdtComment.Move(m_CmpEdtComment.Left(), y);
@@ -414,6 +432,22 @@ void CPositionSizeCalculator::DisplayCompactValues()
     else if ((OutputRR == TRANSLATION_LABEL_WARNING_INVALID_TP) || (OutputRR == TRANSLATION_LABEL_WARNING_TOO_CLOSE)) CompactSetInfo(m_CmpLblRR, OutputRR, m_CmpPalette.warning);
     else CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " " + OutputRR, m_CmpPalette.muted);
 
+    //=== Commission: the broker's (read-only), or typed in when the broker sends none (see QuickLotCommission.mqh)
+    if (m_CmpEdtCommission.ReadOnly() != CommissionFromBroker)
+    {
+        m_CmpEdtCommission.ReadOnly(CommissionFromBroker);
+        m_CmpEdtCommission.PropFlags(0);
+        StyleCompactCommission();
+    }
+    if (!m_CmpEdtCommission.PropFlags()) m_CmpEdtCommission.Text(m_EdtCommissionSize.Text()); // DisplayCommissionField() keeps the Main tab's field up to date.
+    m_CmpLblCommissionUnit.Text(m_BtnCommissionType.Text());
+    color status_color = m_CmpPalette.muted;
+    if (CommissionFromBroker) status_color = m_CmpPalette.buy;
+    else if (AutoCommission) status_color = (m_CmpIsDark ? C'251,191,36' : C'180,83,9'); // Amber: the panel relies on the typed commission.
+    CompactSetInfo(m_CmpLblCommissionInfo, CommissionStatusText(), status_color);
+    ObjectSetString(ChartID(), m_name + "m_CmpLblCommissionInfo", OBJPROP_TOOLTIP, CommissionStatusTooltip());
+    ObjectSetString(ChartID(), m_name + "m_CmpEdtCommission", OBJPROP_TOOLTIP, CommissionStatusTooltip());
+
     //=== Order comment
     if (!m_CmpEdtComment.PropFlags()) m_CmpEdtComment.Text(sets.Commentary);
 
@@ -477,6 +511,8 @@ void CPositionSizeCalculator::ApplyViewColors()
     m_CmpLblSL.Color(m_CmpPalette.muted);
     m_CmpLblLots.Color(m_CmpPalette.muted);
     m_CmpLblComment.Color(m_CmpPalette.muted);
+    m_CmpLblCommission.Color(m_CmpPalette.muted);
+    m_CmpLblCommissionUnit.Color(m_CmpPalette.muted);
     m_CmpLblSpreadCaption.Color(m_CmpPalette.muted);
     m_CmpLblSpread.Color(m_CmpPalette.text);
     m_CmpLblEntryInfo.Color(m_CmpPalette.muted);
@@ -490,12 +526,25 @@ void CPositionSizeCalculator::ApplyViewColors()
     CompactStyleEdit(m_CmpEdtSL, m_CmpPalette);
     CompactStyleEdit(m_CmpEdtTP, m_CmpPalette);
     CompactStyleEdit(m_CmpEdtComment, m_CmpPalette);
+    StyleCompactCommission();
     CompactStyleButton(m_CmpBtnLines, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnSettings, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnTP, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnBuy, m_CmpPalette.buy, m_CmpPalette.buy, clrWhite);
     CompactStyleButton(m_CmpBtnSell, m_CmpPalette.sell, m_CmpPalette.sell, clrWhite);
+}
+
+// The broker's commission can't be edited, so it is shown as plain text. The typed one is a normal edit.
+void CPositionSizeCalculator::StyleCompactCommission()
+{
+    if (m_CmpEdtCommission.ReadOnly())
+    {
+        m_CmpEdtCommission.Color(m_CmpPalette.text);
+        m_CmpEdtCommission.ColorBackground(m_CmpPalette.client_bg);
+        m_CmpEdtCommission.ColorBorder(m_CmpPalette.client_bg);
+    }
+    else CompactStyleEdit(m_CmpEdtCommission, m_CmpPalette);
 }
 
 // Returns the dialog frame to the colors that the full view uses: the standard library's defaults or the dark mode set in OnInit().
@@ -545,6 +594,7 @@ void CPositionSizeCalculator::ProcessCompactObjectClick(const string sparam)
     else if (sparam == m_name + "m_CmpEdtSL") m_CmpEdtSL.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtTP") m_CmpEdtTP.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtComment") m_CmpEdtComment.PropFlags(1);
+    else if ((sparam == m_name + "m_CmpEdtCommission") && (!m_CmpEdtCommission.ReadOnly())) m_CmpEdtCommission.PropFlags(1); // A read-only edit never gets an end-edit event.
 }
 
 void CPositionSizeCalculator::SwitchToFullView()
@@ -729,5 +779,15 @@ void CPositionSizeCalculator::OnEndEditCmpComment()
     m_CmpEdtComment.PropFlags(0); // Reset the 'being edited' flag.
     m_EdtCommentary.Text(m_CmpEdtComment.Text()); // Keep the Trading tab's field in sync.
     OnEndEditEdtCommentary();
+}
+
+void CPositionSizeCalculator::OnEndEditCmpCommission()
+{
+    m_CmpEdtCommission.PropFlags(0); // Reset the 'being edited' flag.
+    if (CommissionFromBroker) return; // The broker's commission is in use - it cannot be changed.
+    m_EdtCommissionSize.Text(m_CmpEdtCommission.Text());
+    OnEndEditEdtCommissionSize(); // Also remembers the commission for this symbol.
+    DisplayCommissionField(); // Formats the value even if it didn't change.
+    DisplayCompactValues();
 }
 //+------------------------------------------------------------------+

@@ -40,8 +40,9 @@ private:
 
     // Compact view (see CompactView.mqh).
     CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_BtnCompactView;
-    CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment;
+    CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment, m_CmpEdtCommission;
     CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
+    CLabel           m_CmpLblCommission, m_CmpLblCommissionUnit, m_CmpLblCommissionInfo;
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
     bool             m_CmpIsDark;
@@ -271,6 +272,9 @@ private:
     void OnEndEditCmpSL();
     void OnEndEditCmpTP();
     void OnEndEditCmpComment();
+    void OnEndEditCmpCommission();
+    void             StyleCompactCommission();
+    void             DisplayCommissionField(); // QuickLot: Main tab's Commission field - the broker's commission (read-only) or the typed one.
 };
 
 // Event Map
@@ -376,6 +380,7 @@ ON_EVENT(ON_END_EDIT, m_CmpEdtRisk, OnEndEditCmpRisk)
 ON_EVENT(ON_END_EDIT, m_CmpEdtSL, OnEndEditCmpSL)
 ON_EVENT(ON_END_EDIT, m_CmpEdtTP, OnEndEditCmpTP)
 ON_EVENT(ON_END_EDIT, m_CmpEdtComment, OnEndEditCmpComment)
+ON_EVENT(ON_END_EDIT, m_CmpEdtCommission, OnEndEditCmpCommission)
 EVENT_MAP_END(CAppDialog)
 
 //+-------------------+
@@ -1638,20 +1643,7 @@ void CPositionSizeCalculator::InitControlsValues()
         else m_LblAdditionalFundsAsterisk.Hide();
     }
 
-    if (AutoCommission) sets.CommissionType = COMMISSION_CURRENCY; // The automatically fetched commission is always a per-lot value in the account currency.
-    if (sets.CommissionType == COMMISSION_PERCENT)
-    {
-        CommissionDecimals = CountDecimalPlaces(sets.CommissionPerLot);
-        m_BtnCommissionType.Text("%");
-    }
-    else
-    {
-        CommissionDecimals = (int)AccountInfoInteger(ACCOUNT_CURRENCY_DIGITS);
-        m_BtnCommissionType.Text(AccountInfoString(ACCOUNT_CURRENCY));
-    }
-    /* Commission size*/ m_EdtCommissionSize.Text(DoubleToString(sets.CommissionPerLot, CommissionDecimals));
-    m_EdtCommissionSize.ReadOnly(AutoCommission); // The field cannot be edited when the commission is fetched automatically.
-    if ((AutoCommission) && (!DarkMode)) m_EdtCommissionSize.ColorBackground(CONTROLS_EDIT_COLOR_DISABLE);
+    DisplayCommissionField(); // QuickLot: the broker's commission (read-only) or the typed one (sets.CommissionPerLot keeps the typed one).
     if (CommissionProfitOnly) m_LblCommissionAsterisk.Show();
     else m_LblCommissionAsterisk.Hide();
 
@@ -2083,7 +2075,7 @@ bool CPositionSizeCalculator::DisplayValues()
         m_LblATRValue.Text(TRANSLATION_LABEL_ATR_VALUE + " = " + DoubleToString(atr, _Digits));
     }
     //=== Commission, risk, position size
-    /* Commission size*/ if (AutoCommission) if (!m_EdtCommissionSize.Text(DoubleToString(sets.CommissionPerLot, CommissionDecimals)))                                                       return false;
+    /* Commission size*/ DisplayCommissionField(); // QuickLot: the source can change at any time (e.g., the rules arrive after connecting).
     /* Commission ast.*/ if ((CommissionProfitOnly) && (!m_minimized)) m_LblCommissionAsterisk.Show();
     else m_LblCommissionAsterisk.Hide();
     
@@ -2787,7 +2779,7 @@ void CPositionSizeCalculator::DoPrefillAdditionalTPsBasedOnMain()
 void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
 {
     double tp_distance = 0;
-    if ((UseCommissionToSetTPDistance) && (sets.CommissionPerLot != 0))
+    if ((UseCommissionToSetTPDistance) && (CommissionPerLotInUse() != 0)) // QuickLot: sets.CommissionPerLot is only the typed commission.
     {
         // Calculate real commission first.
         CalculateCommission(); // Refreshes both the risk-side commission and CommissionReward.
@@ -3504,7 +3496,7 @@ void CPositionSizeCalculator::OnClickBtnATRTimeframe()
 
 void CPositionSizeCalculator::OnClickBtnCommissionType()
 {
-    if (AutoCommission) return; // The commission is fetched automatically - manual changes are disabled.
+    if (CommissionFromBroker) return; // QuickLot: the broker's commission is in use - it cannot be changed.
     if (sets.CommissionType == COMMISSION_CURRENCY) // Switching to percent.
     {
         sets.CommissionType = COMMISSION_PERCENT;
@@ -3519,6 +3511,7 @@ void CPositionSizeCalculator::OnClickBtnCommissionType()
     }
     
     m_EdtCommissionSize.Text(DoubleToString(sets.CommissionPerLot, CommissionDecimals));
+    RememberCommission(); // QuickLot: for other charts of this symbol.
     CalculateRiskAndPositionSize();
     DisplayValues();
 }
@@ -4816,14 +4809,16 @@ void CPositionSizeCalculator::OnEndEditEdtStopPrice()
 
 void CPositionSizeCalculator::OnEndEditEdtCommissionSize()
 {
-    if (AutoCommission) return; // The commission is fetched automatically - manual changes are disabled.
+    if (CommissionFromBroker) return; // QuickLot: the broker's commission is in use - it cannot be changed.
     string s = m_EdtCommissionSize.Text();
     StringReplace(s, ",", "."); // Replace comma with period for normal double conversion.
     if (sets.CommissionPerLot != StringToDouble(s))
     {
         sets.CommissionPerLot = StringToDouble(s);
+        if (sets.CommissionPerLot < 0) sets.CommissionPerLot = 0; // QuickLot: a negative commission would shrink the risk.
         if (sets.CommissionType == COMMISSION_PERCENT) CommissionDecimals = CountDecimalPlaces(sets.CommissionPerLot);
         m_EdtCommissionSize.Text(DoubleToString(sets.CommissionPerLot, CommissionDecimals));
+        RememberCommission(); // QuickLot: for other charts of this symbol.
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
@@ -9800,7 +9795,7 @@ double CalculateAutoCommission()
     {
         CommissionReward = 0;
         CommissionProfitOnly = false;
-        return 0;
+        return -1; // QuickLot: the broker sent nothing - use the typed commission (0 if the symbol has none).
     }
 
     double ref_volume = OutputPositionSize;
@@ -9925,15 +9920,18 @@ double CalculateAutoCommission()
 
 double CalculateCommission()
 {
+    ApplyRememberedCommission(); // QuickLot: the commission typed for this server and symbol, on any chart.
+    CommissionFromBroker = false;
     if (AutoCommission)
     {
         double auto_commission = CalculateAutoCommission(); // Also updates CommissionReward and CommissionProfitOnly.
         if (auto_commission >= 0) // A negative value means the commission rules could not be fetched - fall back to the manual Commission field value.
         {
             if (auto_commission > 0 && NormalizeDouble(auto_commission, AccountCurrencyDigits) == 0) auto_commission = MathPow(0.1, AccountCurrencyDigits); // Even if commission gets calculated as sub-cent, 1 cent will still be charged.
-            sets.CommissionType = COMMISSION_CURRENCY; // The automatically calculated commission is always a per-lot value in the account currency.
-            if (CommissionProfitOnly) sets.CommissionPerLot = CommissionReward; // Display the full commission including the profit-only part.
-            else sets.CommissionPerLot = auto_commission;
+            // QuickLot: sets.CommissionPerLot/CommissionType keep the typed commission for when the broker's rules are missing.
+            CommissionFromBroker = true;
+            if (CommissionProfitOnly) BrokerCommissionPerLot = CommissionReward; // Display the full commission including the profit-only part.
+            else BrokerCommissionPerLot = auto_commission;
             return auto_commission; // The returned value is the risk-side commission.
         }
     }

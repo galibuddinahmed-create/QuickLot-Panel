@@ -1017,7 +1017,7 @@ void DoBreakEven()
             if (sets.MagicNumber != 0 && PositionGetInteger(POSITION_MAGIC) != sets.MagicNumber) continue;
             // Based on the commission if UseCommissionToSetTPDistance is set to true.
             double extra_be_distance = 0;
-            if ((UseCommissionToSetTPDistance) && (sets.CommissionPerLot != 0))
+            if ((UseCommissionToSetTPDistance) && (CommissionPerLotInUse() != 0)) // QuickLot: sets.CommissionPerLot is only the typed commission.
             {
                 // Calculate real commission in currency units.
                 CalculateCommission(); // Refreshes both the risk-side commission and CommissionReward.

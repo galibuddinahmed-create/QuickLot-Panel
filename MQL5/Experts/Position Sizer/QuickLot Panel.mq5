@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.09"
+#define VERSION "1.10"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -30,6 +30,7 @@
 
 #include "Position Sizer.mqh"
 #include "CompactView.mqh"
+#include "QuickLotCommission.mqh"
 #include "QuickLotTrading.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
