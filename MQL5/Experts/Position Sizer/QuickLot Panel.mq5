@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.11"
+#define VERSION "1.12"
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -714,6 +714,8 @@ void OnChartEvent(const int id,
     {
         Mouse_Last_X = (int)lparam;
         Mouse_Last_Y = (int)dparam;
+        QL_MouseLeftDown = (((uint)sparam & 1) == 1);
+        if (QL_MouseLeftDown) ExtDialog.UpdatePositionLineLabels(); // A trade's TP line may be dragged: its R:R follows.
         if (((uint)sparam & 1) == 1) // While left mouse button is down.
         {
             if ((sets.SLDistanceInPoints) || ((ShowATROptions) && (sets.ATRMultiplierSL > 0)))
@@ -762,8 +764,15 @@ void OnChartEvent(const int id,
         }
     }
 
+    // An open trade's TP line was released: move that trade's TP (QuickLotPositions.mqh).
+    if ((id == CHARTEVENT_OBJECT_DRAG) && (StringFind(sparam, ObjectPrefix + QL_POS_LINE) == 0))
+    {
+        ExtDialog.OnPositionLineDropped(sparam);
+        return;
+    }
+
     // Clicks on objects that cannot be processed via the class Event Map.
-    if (id == CHARTEVENT_OBJECT_CLICK) 
+    if (id == CHARTEVENT_OBJECT_CLICK)
     {
         // Strategy Tester (visual mode) support - the outside Close buttons and their corner switch:
         if ((bool)MQLInfoInteger(MQL_VISUAL_MODE))

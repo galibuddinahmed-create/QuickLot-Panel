@@ -50,6 +50,7 @@ private:
     CButton          m_CmpBtnPosTP[QL_POSITION_ROWS];
     ulong            m_CmpPosTicket[QL_POSITION_ROWS];
     int              m_CmpPosCount; // Rows in use.
+    double           m_PosLineCommission, m_PosLineCommissionReward; // For the TP line labels while a line is dragged.
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
     bool             m_CmpIsDark;
@@ -153,6 +154,10 @@ public:
             void     RefreshCompactTheme();
             void     ProcessCompactObjectClick(const string sparam);
             void     ProcessCompactAutoTP();
+            // Open trades' TP lines (see QuickLotPositions.mqh).
+            void     UpdatePositionLines();
+            void     UpdatePositionLineLabels();
+            void     OnPositionLineDropped(const string name);
 private:
 
     virtual void     ShowMain();
@@ -286,6 +291,8 @@ private:
     int              LayoutCompactPositions(int y);
     void             DisplayCompactPositions();
     void             SetPositionTPForRR(const int row);
+    double           PositionTarget(const ulong ticket);
+    void             DrawPositionLine(const ulong ticket);
     void OnClickBtnCmpPosTP0() { SetPositionTPForRR(0); }
     void OnClickBtnCmpPosTP1() { SetPositionTPForRR(1); }
     void OnClickBtnCmpPosTP2() { SetPositionTPForRR(2); }
@@ -461,6 +468,8 @@ void CPositionSizeCalculator::InitVariables()
     CompactPanelWidth = 0;
     m_CmpPosCount = 0;
     ArrayInitialize(m_CmpPosTicket, 0);
+    m_PosLineCommission = 0;
+    m_PosLineCommissionReward = 0;
 }
 
 //+--------+
@@ -2576,6 +2585,7 @@ void CPositionSizeCalculator::RefreshValues()
     LastRecalculationTime = GetTickCount64();
 
     ProcessCompactAutoTP(); // Needs the levels calculated above.
+    UpdatePositionLines(); // QuickLot: the open trades' own TP lines.
 }
 
 void CPositionSizeCalculator::HideMain()

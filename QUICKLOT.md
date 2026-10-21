@@ -40,7 +40,7 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.11. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.12. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
 | Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
 | Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
 | Hotkeys | Off by default. The new input `EnableHotkeys` (false, in the Keyboard shortcuts group) gates the whole `CHARTEVENT_KEYDOWN` block. The individual key inputs only matter when it is on. |
@@ -48,6 +48,7 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 | Spread | The compact view shows the current spread in points (`SYMBOL_SPREAD` of the trading symbol) between the BUY and SELL buttons, updated with every refresh. |
 | Commission | New file `QuickLotCommission.mqh`. The compact view has a Comm. row that says whether the broker sends its commission. **from broker** (green): `SymbolInfoCommissions()` returned rules for the symbol, and the value is read-only. **not sent** (amber): the broker sent no rules, or fetching them failed, and the value can be typed in (one way, per lot). **manual**: the `AutoCommission` input is off. The Main tab's Commission field follows the same rule (`DisplayCommissionField()`). `CalculateAutoCommission()` returns -1 for "no rules" too, so the typed value is used instead of 0. The broker's value goes to `BrokerCommissionPerLot` (with `CommissionFromBroker`), and `sets.CommissionPerLot` / `sets.CommissionType` now hold only the typed commission. A typed commission is also saved to `MQL5\Files\QuickLot_Settings\Commissions.txt`, keyed by trade server and symbol, and new charts of that symbol start with it (`ApplyRememberedCommission()` in `CalculateCommission()`). |
 | Open trades | New file `QuickLotPositions.mqh`. Below the buttons, the compact view lists the open positions of the trading symbol (any magic number), up to `QL_POSITION_ROWS` (4, in `Defines.mqh`), and shows "(4 of N)" when there are more. Each row shows the direction and lots, then the R:R from the entry, calculated like the panel's own R:R: (TP profit − commission) / (SL loss + commission), using `OrderCalcProfit()` and the commission per lot from `CalculateCommission()`. It shows "no SL", "no TP" or "SL in profit" instead when those apply, and hovering gives the prices and money. Each row also has a target R:R box (it starts at the TP multiplier) and a **Set TP** button. `SetPositionTPForRR()` works out the TP price for the target, rounded one tick away from the entry, checks that it is beyond the current price plus the stops level, asks for confirmation when the Trading tab's "Ask for confirmation" is on, and sends `Trade.PositionModify()` with the SL unchanged. The R:R updates every refresh, so it follows a TP dragged on the chart too, but only after the drag is released. |
+| Open trades' TP lines | Added in 1.12 because the panel's own entry, SL and TP lines belong to the *next* trade, so dragging them never touched an open one. Each listed trade gets its own line, `QL_PosTPLine<ticket>`, in the TP color at width 1. It is dashed at the trade's TP, or dotted at the target R:R's TP when the trade has none (only if it has an SL to measure from). The lines are selected when created, so they can be dragged straight away. The label above each line (`QL_PosTPText<ticket>`, drawn with `DrawLineLabel()`) reads "Buy 0.40 TP  R:R 1.62". While the left mouse button is down, `UpdatePositionLineLabels()` (from `CHARTEVENT_MOUSE_MOVE`) shows the R:R at the dragged price, and `UpdatePositionLines()` (end of `RefreshValues()`) doesn't put the line back. Releasing the line (`CHARTEVENT_OBJECT_DRAG` → `OnPositionLineDropped()`) rounds the price to the tick and goes through `QL_ApplyPositionTP()`: the same checks and confirmation as Set TP. A refused or cancelled change snaps the line back to the trade's TP. The lines follow Hide lines and are drawn only when the trading symbol is the chart's symbol. |
 | Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). The new input `CommentTimeframe` (true) starts every order comment with the chart timeframe, e.g. `H1 breakout` (in `DoTrade()`, `Position Sizer Trading.mqh`). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
@@ -81,7 +82,8 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - `DisplayValues()`: the short caption and `DisplayCompactValues()`.
 - `m_BtnCompactView.Show()` in the `Show*()` tab methods.
 - The `ShowTPRelatedEdits()` guard.
-- `RefreshValues()` calls `ProcessCompactAutoTP()`.
+- `RefreshValues()` calls `ProcessCompactAutoTP()` and then `UpdatePositionLines()`.
+- Public `UpdatePositionLines()` / `UpdatePositionLineLabels()` / `OnPositionLineDropped()` declarations.
 - The `FindControlId()` branch.
 - `CompactTab` in the margin-calculation condition.
 - `SETTINGS_FOLDER` / `SETTINGS_LEGACY_PREFIX` paths.
@@ -97,6 +99,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - The `MathSrand` seed.
 - `ApplyViewColors()` after the dark-mode loop.
 - `ProcessCompactObjectClick()` in `OnChartEvent`.
+- `OnChartEvent`: `QL_MouseLeftDown` / `UpdatePositionLineLabels()` at the top of the `CHARTEVENT_MOUSE_MOVE` block, and the `CHARTEVENT_OBJECT_DRAG` check for `QL_POS_LINE` before the object-click section.
 - `PanelEditActive` tracking and the `EnableHotkeys` / `PanelEditActive` guard on `CHARTEVENT_KEYDOWN`.
 - `RefreshCompactTheme()` on chart change.
 - `CompactAutoTPPending` at the end of `OnInit()`.
