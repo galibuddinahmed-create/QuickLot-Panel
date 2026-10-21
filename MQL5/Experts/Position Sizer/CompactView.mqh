@@ -35,6 +35,25 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_COMMISSION
 #define TRANSLATION_COMPACT_TOOLTIP_COMMISSION "Commission per 1 lot, one way. The lot size and R:R include it."
 #endif
+// Open trades (QuickLotPositions.mqh):
+#ifndef TRANSLATION_QL_POSITIONS_CAPTION
+#define TRANSLATION_QL_POSITIONS_CAPTION "Open trades"
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_POSITIONS
+#define TRANSLATION_QL_TOOLTIP_POSITIONS "Open positions on this symbol, with their R:R from the entry price: (TP profit - commission) / (SL loss + commission), the same way as the R:R above. Hover a row for the prices and money."
+#endif
+#ifndef TRANSLATION_QL_POSITIONS_TARGET
+#define TRANSLATION_QL_POSITIONS_TARGET "target R:R"
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_POSITION_TARGET
+#define TRANSLATION_QL_TOOLTIP_POSITION_TARGET "The R:R you want for this trade. Set TP moves the trade's TP to reach it. Starts at the TP multiplier."
+#endif
+#ifndef TRANSLATION_QL_BUTTON_SET_TP
+#define TRANSLATION_QL_BUTTON_SET_TP "Set TP"
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_SET_TP
+#define TRANSLATION_QL_TOOLTIP_SET_TP "Move this trade's take-profit so that its R:R equals the target on the left (commission included). The stop-loss stays where it is."
+#endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
 #define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). The chart timeframe is added in front automatically. Most brokers keep up to 31 characters."
 #endif
@@ -225,6 +244,21 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!ButtonCreate(CompactTabList, m_CmpBtnLines, pad, y, pad + CMP_S(72), y + row_height, "m_CmpBtnLines", TRANSLATION_BUTTON_HIDE_LINES))                                                      return false;
     if (!ButtonCreate(CompactTabList, m_CmpBtnOrderType, pad + CMP_S(76), y, pad + CMP_S(146), y + row_height, "m_CmpBtnOrderType", TRANSLATION_BUTTON_ORDER_TYPE_INSTANT, TRANSLATION_COMPACT_TOOLTIP_ORDER_TYPE)) return false;
     if (!ButtonCreate(CompactTabList, m_CmpBtnSettings, right - CMP_S(28), y, right, y + row_height, "m_CmpBtnSettings", TRANSLATION_COMPACT_BUTTON_SETTINGS, TRANSLATION_COMPACT_TOOLTIP_SETTINGS)) return false;
+    y += row_height + gap;
+
+    // Open trades of the symbol: shown only while there are any (see QuickLotPositions.mqh).
+    int pos_edit_width = CMP_S(30);
+    if (!LabelCreate(CompactTabList, m_CmpLblPosCaption, pad, y, edit_x + edit_width, y + row_height, "m_CmpLblPosCaption", TRANSLATION_QL_POSITIONS_CAPTION, TRANSLATION_QL_TOOLTIP_POSITIONS)) return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblPosTarget, info_x, y, right, y + row_height, "m_CmpLblPosTarget", TRANSLATION_QL_POSITIONS_TARGET, TRANSLATION_QL_TOOLTIP_POSITION_TARGET))     return false;
+    for (int i = 0; i < QL_POSITION_ROWS; i++)
+    {
+        y += row_height + gap;
+        string n = IntegerToString(i);
+        if (!LabelCreate(CompactTabList, m_CmpLblPos[i], pad, y, pad + label_width, y + row_height, "m_CmpLblPos" + n, ""))                                                                  return false;
+        if (!LabelCreate(CompactTabList, m_CmpLblPosRR[i], edit_x, y, edit_x + edit_width, y + row_height, "m_CmpLblPosRR" + n, ""))                                                     return false;
+        if (!EditCreate(CompactTabList, m_CmpEdtPosRR[i], info_x, y, info_x + pos_edit_width, y + row_height, "m_CmpEdtPosRR" + n, "", TRANSLATION_QL_TOOLTIP_POSITION_TARGET))      return false;
+        if (!ButtonCreate(CompactTabList, m_CmpBtnPosTP[i], info_x + pos_edit_width + CMP_S(3), y, right, y + row_height, "m_CmpBtnPosTP" + n, TRANSLATION_QL_BUTTON_SET_TP, TRANSLATION_QL_TOOLTIP_SET_TP)) return false;
+    }
 
     // The way back from the full view. Sits on the full view's bottom row next to the URL label - MoveAndResize() keeps it there.
     if (!ButtonCreate(PersistentList, m_BtnCompactView, third_column_start, 0, third_column_start + normal_edit_width, element_height, "m_BtnCompactView", TRANSLATION_COMPACT_BUTTON_COMPACT, TRANSLATION_COMPACT_TOOLTIP_COMPACT)) return false;
@@ -256,6 +290,13 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     m_CmpEdtSL.TextAlign(ALIGN_RIGHT);
     m_CmpEdtTP.TextAlign(ALIGN_RIGHT);
     m_CmpEdtCommission.TextAlign(ALIGN_RIGHT);
+    for (int i = 0; i < QL_POSITION_ROWS; i++)
+    {
+        m_CmpEdtPosRR[i].TextAlign(ALIGN_RIGHT);
+        m_CmpLblPos[i].Font(COMPACT_FONT_BOLD);
+    }
+    m_CmpLblPosCaption.Font(COMPACT_FONT_BOLD);
+    m_CmpLblPosTarget.FontSize(7);
 
     return true;
 }
@@ -292,6 +333,7 @@ void CPositionSizeCalculator::ShowCompact()
         m_CmpEdtEntry.Hide();
         m_CmpLblEntryInfo.Hide();
     }
+    ShowCompactPositions(); // Hides the unused rows of the open trades.
     SetTabButtonsVisible(false);
     m_LblURL.Hide();
     m_BtnCompactView.Hide();
@@ -352,7 +394,9 @@ int CPositionSizeCalculator::LayoutCompact()
     m_CmpBtnLines.Move(m_CmpBtnLines.Left(), y);
     m_CmpBtnOrderType.Move(m_CmpBtnOrderType.Left(), y);
     m_CmpBtnSettings.Move(m_CmpBtnSettings.Left(), y);
-    y += row_height + pad;
+    y += row_height;
+    y = LayoutCompactPositions(y);
+    y += pad;
 
     return y - Top() + 4; // + standard library's client area offset from the dialog's bottom edge.
 }
@@ -448,6 +492,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
     ObjectSetString(ChartID(), m_name + "m_CmpLblCommissionInfo", OBJPROP_TOOLTIP, CommissionStatusTooltip());
     ObjectSetString(ChartID(), m_name + "m_CmpEdtCommission", OBJPROP_TOOLTIP, CommissionStatusTooltip());
 
+    //=== Open trades of the symbol and their R:R
+    DisplayCompactPositions();
+
     //=== Order comment
     if (!m_CmpEdtComment.PropFlags()) m_CmpEdtComment.Text(sets.Commentary);
 
@@ -527,6 +574,13 @@ void CPositionSizeCalculator::ApplyViewColors()
     CompactStyleEdit(m_CmpEdtTP, m_CmpPalette);
     CompactStyleEdit(m_CmpEdtComment, m_CmpPalette);
     StyleCompactCommission();
+    m_CmpLblPosCaption.Color(m_CmpPalette.muted);
+    m_CmpLblPosTarget.Color(m_CmpPalette.muted);
+    for (int i = 0; i < QL_POSITION_ROWS; i++)
+    {
+        CompactStyleEdit(m_CmpEdtPosRR[i], m_CmpPalette);
+        CompactStyleButton(m_CmpBtnPosTP[i], m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
+    }
     CompactStyleButton(m_CmpBtnLines, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnSettings, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);

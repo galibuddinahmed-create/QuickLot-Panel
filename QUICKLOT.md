@@ -14,6 +14,8 @@ QuickLot Panel is a MetaTrader 5 expert advisor based on [Position Sizer 3.16c](
 │ [   BUY   ] spread [  SELL  ]│  ← live spread in points
 │ [         ]   12   [        ]│
 │ [Hide lines] [Instant]  [⚙] │
+│ Open trades       target R:R│  ← only while the symbol has
+│ ▲ 0.40  R:R 1.62 [2.00][Set TP]│    open positions (up to 4)
 └─────────────────────────────┘
 ```
 
@@ -38,13 +40,14 @@ To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.10. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.11. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
 | Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
 | Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
 | Hotkeys | Off by default. The new input `EnableHotkeys` (false, in the Keyboard shortcuts group) gates the whole `CHARTEVENT_KEYDOWN` block. The individual key inputs only matter when it is on. |
 | Market hours and rejections | New file `QuickLotTrading.mqh`. Before sending, `DoTrade()` calls `ConfirmTradingSession()`: outside the symbol's trading session (from its session table) a Yes/No warning shows when trading resumes, in local time, with No as the default. Failed sends are recorded with `RecordOrderError()`, and `AlertOrderErrors()` shows them in an alert at the end of `DoTrade()`. |
 | Spread | The compact view shows the current spread in points (`SYMBOL_SPREAD` of the trading symbol) between the BUY and SELL buttons, updated with every refresh. |
 | Commission | New file `QuickLotCommission.mqh`. The compact view has a Comm. row that says whether the broker sends its commission. **from broker** (green): `SymbolInfoCommissions()` returned rules for the symbol, and the value is read-only. **not sent** (amber): the broker sent no rules, or fetching them failed, and the value can be typed in (one way, per lot). **manual**: the `AutoCommission` input is off. The Main tab's Commission field follows the same rule (`DisplayCommissionField()`). `CalculateAutoCommission()` returns -1 for "no rules" too, so the typed value is used instead of 0. The broker's value goes to `BrokerCommissionPerLot` (with `CommissionFromBroker`), and `sets.CommissionPerLot` / `sets.CommissionType` now hold only the typed commission. A typed commission is also saved to `MQL5\Files\QuickLot_Settings\Commissions.txt`, keyed by trade server and symbol, and new charts of that symbol start with it (`ApplyRememberedCommission()` in `CalculateCommission()`). |
+| Open trades | New file `QuickLotPositions.mqh`. Below the buttons, the compact view lists the open positions of the trading symbol (any magic number), up to `QL_POSITION_ROWS` (4, in `Defines.mqh`), and shows "(4 of N)" when there are more. Each row shows the direction and lots, then the R:R from the entry, calculated like the panel's own R:R: (TP profit − commission) / (SL loss + commission), using `OrderCalcProfit()` and the commission per lot from `CalculateCommission()`. It shows "no SL", "no TP" or "SL in profit" instead when those apply, and hovering gives the prices and money. Each row also has a target R:R box (it starts at the TP multiplier) and a **Set TP** button. `SetPositionTPForRR()` works out the TP price for the target, rounded one tick away from the entry, checks that it is beyond the current price plus the stops level, asks for confirmation when the Trading tab's "Ask for confirmation" is on, and sends `Trade.PositionModify()` with the SL unchanged. The R:R updates every refresh, so it follows a TP dragged on the chart too, but only after the drag is released. |
 | Order comment | The compact view has a Comment row, kept in sync with the Trading tab's Comment (`sets.Commentary`). The new input `CommentTimeframe` (true) starts every order comment with the chart timeframe, e.g. `H1 breakout` (in `DoTrade()`, `Position Sizer Trading.mqh`). |
 | Compact view | New file `CompactView.mqh`. It works as a 6th "tab", `CompactTab` in `Defines.mqh`. |
 | Kept apart from the original | Settings go to `MQL5\Files\QuickLot_Settings\` (`SETTINGS_FOLDER` in `Defines.mqh`). ObjectPrefix is `QL_`, the global variable prefix is `QL-`, and there is a different `MathSrand` seed. |
@@ -67,8 +70,9 @@ git merge upstream/master
 To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If the merge conflicts, these are the hook points to keep.
 
 **`Position Sizer.mqh`**
-- Class: the "Compact view" member and method blocks.
-- `EVENT_MAP` entries for the `m_Cmp*` controls.
+- Class: the "Compact view" member and method blocks (including the open-trades members and the `OnClickBtnCmpPosTP0..3` wrappers).
+- `EVENT_MAP` entries for the `m_Cmp*` controls (one `m_CmpBtnPosTP[i]` entry per `QL_POSITION_ROWS`).
+- `InitVariables()`: `m_CmpPosCount` and `m_CmpPosTicket`.
 - `CompactTabList` in the constructor and destructor.
 - `InitVariables()`.
 - `CreateObjects()` calls `CreateCompactObjects()`.
@@ -87,7 +91,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 **`QuickLot Panel.mq5`**
 - Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`, line widths of 2, line and label colors, the `CommentTimeframe` input.
 - `ExtDialog.Create(0, PANEL_NAME, ...)`, without the version.
-- `#include "CompactView.mqh"`, `#include "QuickLotCommission.mqh"` and `#include "QuickLotTrading.mqh"`, all before `Position Sizer Trading.mqh`.
+- `#include "CompactView.mqh"`, `"QuickLotCommission.mqh"`, `"QuickLotPositions.mqh"` and `"QuickLotTrading.mqh"`, in that order, all before `Position Sizer Trading.mqh`. `QuickLotPositions.mqh` uses macros from `CompactView.mqh`, so it has to come after it.
 - The 3 compact inputs and `ObjectPrefix = "QL_"`.
 - The `SelectedTab` default.
 - The `MathSrand` seed.
@@ -105,7 +109,7 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - Break-even: `CommissionPerLotInUse()` in the `UseCommissionToSetTPDistance` condition.
 
 **`Defines.mqh`**
-- `CompactTab`, `COMPACT_THEME`, `CompactPalette`, settings macros.
+- `CompactTab`, `COMPACT_THEME`, `QL_POSITION_ROWS`, `CompactPalette`, settings macros.
 
 **`Translations/English.mqh`**
 - The renamed messages.

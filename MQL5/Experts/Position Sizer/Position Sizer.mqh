@@ -43,6 +43,13 @@ private:
     CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment, m_CmpEdtCommission;
     CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
     CLabel           m_CmpLblCommission, m_CmpLblCommissionUnit, m_CmpLblCommissionInfo;
+    // Open trades of the symbol (see QuickLotPositions.mqh).
+    CLabel           m_CmpLblPosCaption, m_CmpLblPosTarget;
+    CLabel           m_CmpLblPos[QL_POSITION_ROWS], m_CmpLblPosRR[QL_POSITION_ROWS];
+    CEdit            m_CmpEdtPosRR[QL_POSITION_ROWS];
+    CButton          m_CmpBtnPosTP[QL_POSITION_ROWS];
+    ulong            m_CmpPosTicket[QL_POSITION_ROWS];
+    int              m_CmpPosCount; // Rows in use.
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
     bool             m_CmpIsDark;
@@ -275,6 +282,14 @@ private:
     void OnEndEditCmpCommission();
     void             StyleCompactCommission();
     void             DisplayCommissionField(); // QuickLot: Main tab's Commission field - the broker's commission (read-only) or the typed one.
+    void             ShowCompactPositions();
+    int              LayoutCompactPositions(int y);
+    void             DisplayCompactPositions();
+    void             SetPositionTPForRR(const int row);
+    void OnClickBtnCmpPosTP0() { SetPositionTPForRR(0); }
+    void OnClickBtnCmpPosTP1() { SetPositionTPForRR(1); }
+    void OnClickBtnCmpPosTP2() { SetPositionTPForRR(2); }
+    void OnClickBtnCmpPosTP3() { SetPositionTPForRR(3); }
 };
 
 // Event Map
@@ -381,6 +396,10 @@ ON_EVENT(ON_END_EDIT, m_CmpEdtSL, OnEndEditCmpSL)
 ON_EVENT(ON_END_EDIT, m_CmpEdtTP, OnEndEditCmpTP)
 ON_EVENT(ON_END_EDIT, m_CmpEdtComment, OnEndEditCmpComment)
 ON_EVENT(ON_END_EDIT, m_CmpEdtCommission, OnEndEditCmpCommission)
+ON_EVENT(ON_CLICK, m_CmpBtnPosTP[0], OnClickBtnCmpPosTP0) // One entry per QL_POSITION_ROWS.
+ON_EVENT(ON_CLICK, m_CmpBtnPosTP[1], OnClickBtnCmpPosTP1)
+ON_EVENT(ON_CLICK, m_CmpBtnPosTP[2], OnClickBtnCmpPosTP2)
+ON_EVENT(ON_CLICK, m_CmpBtnPosTP[3], OnClickBtnCmpPosTP3)
 EVENT_MAP_END(CAppDialog)
 
 //+-------------------+
@@ -440,6 +459,8 @@ void CPositionSizeCalculator::InitVariables()
     RadiogroupOffFile = "";
     m_CmpIsDark = false;
     CompactPanelWidth = 0;
+    m_CmpPosCount = 0;
+    ArrayInitialize(m_CmpPosTicket, 0);
 }
 
 //+--------+

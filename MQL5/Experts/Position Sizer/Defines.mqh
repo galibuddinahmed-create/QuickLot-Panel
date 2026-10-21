@@ -110,6 +110,8 @@ enum COMPACT_THEME
     COMPACT_THEME_DARK   // Dark
 };
 
+#define QL_POSITION_ROWS 4 // Open trades listed in the compact view. The EVENT_MAP has one Set TP entry per row.
+
 // Colors used by the compact view.
 struct CompactPalette
 {
