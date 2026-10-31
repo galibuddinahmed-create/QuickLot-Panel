@@ -90,6 +90,12 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_RISK
 #define TRANSLATION_COMPACT_TOOLTIP_RISK "Risk tolerance, % of the account size"
 #endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_RISK_CASH
+#define TRANSLATION_COMPACT_TOOLTIP_RISK_CASH "Risk tolerance, a cash amount in the account currency"
+#endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_RISK_MODE
+#define TRANSLATION_COMPACT_TOOLTIP_RISK_MODE "Switch between risking a % of the account and a cash amount. The risk stays the same. New charts in this MT5 start with the last risk you set."
+#endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_SL
 #define TRANSLATION_COMPACT_TOOLTIP_SL "Stop-loss (price level or distance in points - same mode as in the full panel)"
 #endif
@@ -212,7 +218,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!EditCreate(CompactTabList, m_CmpEdtEntry, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpEdtEntry", "", TRANSLATION_COMPACT_TOOLTIP_ENTRY))                                       return false;
     if (!LabelCreate(CompactTabList, m_CmpLblEntryInfo, info_x, y, right, y + row_height, "m_CmpLblEntryInfo", ""))                                                                              return false;
     y += row_height + gap;
-    if (!LabelCreate(CompactTabList, m_CmpLblRisk, pad, y, pad + label_width, y + row_height, "m_CmpLblRisk", TRANSLATION_COMPACT_LABEL_RISK))                                                     return false;
+    if (!ButtonCreate(CompactTabList, m_CmpBtnRiskMode, pad, y, pad + label_width, y + row_height, "m_CmpBtnRiskMode", TRANSLATION_COMPACT_LABEL_RISK, TRANSLATION_COMPACT_TOOLTIP_RISK_MODE))     return false;
     if (!EditCreate(CompactTabList, m_CmpEdtRisk, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpEdtRisk", "", TRANSLATION_COMPACT_TOOLTIP_RISK))                                          return false;
     if (!LabelCreate(CompactTabList, m_CmpLblRiskInfo, info_x, y, right, y + row_height, "m_CmpLblRiskInfo", ""))                                                                                return false;
     y += row_height + gap;
@@ -362,7 +368,7 @@ int CPositionSizeCalculator::LayoutCompact()
         m_CmpLblEntryInfo.Move(m_CmpLblEntryInfo.Left(), y + label_offset);
         y += row_height + gap;
     }
-    m_CmpLblRisk.Move(m_CmpLblRisk.Left(), y + label_offset);
+    m_CmpBtnRiskMode.Move(m_CmpBtnRiskMode.Left(), y);
     m_CmpEdtRisk.Move(m_CmpEdtRisk.Left(), y);
     m_CmpLblRiskInfo.Move(m_CmpLblRiskInfo.Left(), y + label_offset);
     y += row_height + gap;
@@ -437,8 +443,23 @@ void CPositionSizeCalculator::DisplayCompactValues()
     }
 
     //=== Risk
-    if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskPIn.Text());
-    CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted);
+    // A % of the account or a cash amount. The info shows the other unit, from the real position size.
+    if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
+    {
+        m_CmpBtnRiskMode.Text(TRANSLATION_LABEL_RISK + " " + AccountCurrency);
+        if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskMIn.Text());
+        ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK_CASH);
+        string risk_percent = "0";
+        if (AccSize != 0) risk_percent = FormatDouble(DoubleToString(Round(OutputRiskMoney / AccSize * 100, 2), 2));
+        CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.muted);
+    }
+    else
+    {
+        m_CmpBtnRiskMode.Text(TRANSLATION_COMPACT_LABEL_RISK);
+        if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskPIn.Text());
+        ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK);
+        CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted);
+    }
 
     //=== Stop-loss
     if (!m_CmpEdtSL.PropFlags()) m_CmpEdtSL.Text(m_EdtSL.Text());
@@ -554,7 +575,6 @@ void CPositionSizeCalculator::ApplyViewColors()
     ObjectSetInteger(ChartID(), m_name + "ClientBack", OBJPROP_COLOR, m_CmpPalette.client_bg);
 
     m_CmpLblEntry.Color(m_CmpPalette.muted);
-    m_CmpLblRisk.Color(m_CmpPalette.muted);
     m_CmpLblSL.Color(m_CmpPalette.muted);
     m_CmpLblLots.Color(m_CmpPalette.muted);
     m_CmpLblComment.Color(m_CmpPalette.muted);
@@ -585,6 +605,7 @@ void CPositionSizeCalculator::ApplyViewColors()
     CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnSettings, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnTP, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
+    CompactStyleButton(m_CmpBtnRiskMode, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     CompactStyleButton(m_CmpBtnBuy, m_CmpPalette.buy, m_CmpPalette.buy, clrWhite);
     CompactStyleButton(m_CmpBtnSell, m_CmpPalette.sell, m_CmpPalette.sell, clrWhite);
 }
@@ -780,6 +801,27 @@ void CPositionSizeCalculator::OnClickBtnCmpTP()
     ProcessTPChange(true); // Same as the TP button of the Main tab: TP = SL distance x TP multiplier.
 }
 
+// Switches between % and cash. CalculateRiskAndPositionSize() keeps sets.Risk and sets.MoneyRisk both current, so the risk
+// stays the same (going to % rounds it to 2 decimals). Also becomes this MT5's default for new charts.
+void CPositionSizeCalculator::OnClickBtnCmpRiskMode()
+{
+    if (HideMoneyAndPointsValues) return; // Money values are hidden on purpose.
+    if (sets.UseMoneyInsteadOfPercentage)
+    {
+        if (sets.Risk <= 0) return; // The account size isn't known yet.
+        sets.UseMoneyInsteadOfPercentage = false;
+    }
+    else
+    {
+        if (sets.MoneyRisk <= 0) return; // The account size isn't known yet.
+        sets.UseMoneyInsteadOfPercentage = true;
+    }
+    sets.RiskFromPositionSize = false;
+    CalculateRiskAndPositionSize();
+    DisplayValues();
+    SaveRiskDefault();
+}
+
 // Adds a TP line when the compact view is loaded without one. Waits until the entry and stop-loss levels are available.
 void CPositionSizeCalculator::ProcessCompactAutoTP()
 {
@@ -807,8 +849,16 @@ void CPositionSizeCalculator::OnEndEditCmpEntry()
 void CPositionSizeCalculator::OnEndEditCmpRisk()
 {
     m_CmpEdtRisk.PropFlags(0); // Reset the 'being edited' flag.
-    m_EdtRiskPIn.Text(m_CmpEdtRisk.Text());
-    OnEndEditEdtRiskPIn();
+    if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
+    {
+        m_EdtRiskMIn.Text(m_CmpEdtRisk.Text());
+        OnEndEditEdtRiskMIn();
+    }
+    else
+    {
+        m_EdtRiskPIn.Text(m_CmpEdtRisk.Text());
+        OnEndEditEdtRiskPIn();
+    }
     DisplayCompactValues();
 }
 

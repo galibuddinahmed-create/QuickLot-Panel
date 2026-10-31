@@ -5,7 +5,7 @@ QuickLot Panel is a MetaTrader 5 expert advisor based on [Position Sizer 3.16c](
 ```
 ┌ ▲ QuickLot · EURUSD ─── _ x ┐
 │ Entry  [ 1.08450 ] Buy Limit│  ← pending orders only
-│ Risk % [    1.00 ] 100.00 USD│
+│[Risk %][    1.00 ] 100.00 USD│  ← click the button: % or cash ([Risk USD])
 │ SL     [ 1.08200 ]  25 pts  │
 │ [TP]   [ 1.08900 ]  45 pts  │
 │ Lots     0.40     R:R 1.80  │
@@ -34,14 +34,15 @@ The script does the following:
 
 To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile **only** `QuickLot Panel.mq5`.
 
-**MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again.
+**MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again. A failed compile deletes that terminal's `.ex5`. Since 1.13, FTMO and City Traders Imperium (both build 5830) hold a copy of Fusion's `.ex5`, re-copied by hand after the script runs; whether it loads on those builds hasn't been checked.
 
 ## What is different from Position Sizer
 
 | Area | Change |
 |---|---|
-| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.12. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
-| Default risk | `DefaultRisk` is 0.5% (Position Sizer uses 1%). |
+| Name | The main file is `QuickLot Panel.mq5`, with `PANEL_NAME` "QuickLot Panel" and `VERSION` 1.13. The panel caption and English messages are renamed. The dialog is created as `PANEL_NAME` without the version, so its INI file (panel position) survives updates. |
+| Default risk | `DefaultRisk` is 0.5% (`QL_FACTORY_RISK`; Position Sizer uses 1%). It only applies until a risk has been set in that MT5 (see the next row). |
+| Cash risk and the remembered risk | The compact view's risk label is a button, `m_CmpBtnRiskMode` ("Risk %" / "Risk USD"), that switches `sets.UseMoneyInsteadOfPercentage` (`OnClickBtnCmpRiskMode()`). `CalculateRiskAndPositionSize()` keeps `sets.Risk` and `sets.MoneyRisk` both current, so the switch converts the amount and the risk stays the same (going to % rounds to 2 decimals). The edit mirrors and forwards to `m_EdtRiskPIn` or `m_EdtRiskMIn`, and the info column shows the other unit. With `HideMoneyAndPointsValues` the view stays in %. New file `QuickLotRiskDefault.mqh`: every risk set in the panel (compact or Main tab, including the quick-risk buttons) is written at once by `SaveRiskDefault()` to `MQL5\Files\QuickLot_Settings\RiskDefault.txt`. That is one file per MT5 and deliberately not `FILE_COMMON`. `LoadRiskDefault()` applies it in the `OnInit()` defaults block, which only runs for a chart without a settings file, so charts that already have the panel keep their own risk. If `DefaultRisk` / `DefaultMoneyRisk` differ from their shipped values, the inputs win. Typed lots (`RiskFromPositionSize`) aren't saved. Also fixed: changing any input while in cash mode used to flip the panel back to % (`Parameter_DefaultMoneyRisk` in `LoadSettingsFromDisk()`). |
 | Chart lines | Entry, SL and TP lines default to 2 px wide (`*_line_width` inputs; Position Sizer uses 1). Colors: SL `clrRed`, TP `clrLimeGreen`, entry `clrDodgerBlue`; their labels use the same colors. |
 | Hotkeys | Off by default. The new input `EnableHotkeys` (false, in the Keyboard shortcuts group) gates the whole `CHARTEVENT_KEYDOWN` block. The individual key inputs only matter when it is on. |
 | Market hours and rejections | New file `QuickLotTrading.mqh`. Before sending, `DoTrade()` calls `ConfirmTradingSession()`: outside the symbol's trading session (from its session table) a Yes/No warning shows when trading resumes, in local time, with No as the default. Failed sends are recorded with `RecordOrderError()`, and `AlertOrderErrors()` shows them in an alert at the end of `DoTrade()`. |
@@ -89,11 +90,13 @@ To see everything QuickLot changed, run `git diff upstream/master -- MQL5`. If t
 - `SETTINGS_FOLDER` / `SETTINGS_LEGACY_PREFIX` paths.
 - The `QL-` global variable.
 - Commission: `DisplayCommissionField()` in `InitControlsValues()` and `DisplayValues()` (in place of the original field code). The `CommissionFromBroker` guards in `OnClickBtnCommissionType()` and `OnEndEditEdtCommissionSize()`, plus `RememberCommission()` in both. `CommissionPerLotInUse()` in `ProcessTPChange()`. `return -1` for "no rules" in `CalculateAutoCommission()`. In `CalculateCommission()`: `ApplyRememberedCommission()`, `CommissionFromBroker`, and `BrokerCommissionPerLot`, which no longer overwrites `sets.CommissionPerLot`.
+- Risk: `SaveRiskDefault()` at the end of `OnEndEditEdtRiskPIn()`, `OnEndEditEdtRiskMIn()` and `OnClickBtnQuickRisk1/2()`. In `LoadSettingsFromDisk()`, `Parameter_DefaultMoneyRisk` only turns cash mode off when that input was above 0 before.
 
 **`QuickLot Panel.mq5`**
-- Header, `PANEL_NAME`, `VERSION`, `DefaultRisk = 0.5`, line widths of 2, line and label colors, the `CommentTimeframe` input.
+- Header, `PANEL_NAME`, `VERSION`, `QL_FACTORY_RISK` and `DefaultRisk = QL_FACTORY_RISK`, line widths of 2, line and label colors, the `CommentTimeframe` input.
 - `ExtDialog.Create(0, PANEL_NAME, ...)`, without the version.
-- `#include "CompactView.mqh"`, `"QuickLotCommission.mqh"`, `"QuickLotPositions.mqh"` and `"QuickLotTrading.mqh"`, in that order, all before `Position Sizer Trading.mqh`. `QuickLotPositions.mqh` uses macros from `CompactView.mqh`, so it has to come after it.
+- `LoadRiskDefault()` in the `OnInit()` defaults block, right after the `UseMoneyInsteadOfPercentage` lines.
+- `#include "CompactView.mqh"`, `"QuickLotCommission.mqh"`, `"QuickLotPositions.mqh"`, `"QuickLotRiskDefault.mqh"` and `"QuickLotTrading.mqh"`, in that order, all before `Position Sizer Trading.mqh`. `QuickLotPositions.mqh` uses macros from `CompactView.mqh`, so it has to come after it.
 - The 3 compact inputs and `ObjectPrefix = "QL_"`.
 - The `SelectedTab` default.
 - The `MathSrand` seed.
@@ -126,4 +129,4 @@ Upstream renames its main file to `Position Sizer.mq5` again on every release. A
 
 - **Line endings:** keep the files CRLF. In Git Bash, `sed -i` silently turns CRLF into LF. Use an editor, or run `unix2dos` afterwards.
 - **Compiling from the command line:** MetaEditor needs the source inside a terminal's own `MQL5` folder, or `#resource` fails with error 313. A copy under some other `MQL5\Experts` folder fails too, even with `/include:`. To test-compile, use a temporary folder in a terminal's `MQL5\Experts` and delete it afterwards. Run `MetaEditor64.exe /compile:"<path>\QuickLot Panel.mq5" /log:"<log>"` from PowerShell (`Start-Process`).
-- **Settings files** are per chart (`<Symbol><ChartID>.txt`). Removing the EA from a chart deletes its settings file.
+- **Settings files** are per chart (`<Symbol><ChartID>.txt`). Removing the EA from a chart deletes its settings file. `RiskDefault.txt` and `Commissions.txt` in the same folder are per MT5 and stay.

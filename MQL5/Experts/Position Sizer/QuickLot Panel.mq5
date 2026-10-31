@@ -9,8 +9,9 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.12"
+#define VERSION "1.13"
 #property version VERSION
+#define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 
 #include "Translations\English.mqh"
 //#include "Translations\Arabic.mqh"
@@ -32,6 +33,7 @@
 #include "CompactView.mqh"
 #include "QuickLotCommission.mqh"
 #include "QuickLotPositions.mqh"
+#include "QuickLotRiskDefault.mqh"
 #include "QuickLotTrading.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
@@ -107,7 +109,7 @@ input(name=INPUT_DESCRIPTION_DefaultCommission) double DefaultCommission = 0; //
 input(name=INPUT_DESCRIPTION_DefaultCommissionType) COMMISSION_TYPE DefaultCommissionType = COMMISSION_CURRENCY; // CommissionType: Default commission type.
 input(name=INPUT_DESCRIPTION_AutoCommission) bool AutoCommission = true; // AutoCommission: Get commission rules from the broker's server?
 input(name=INPUT_DESCRIPTION_DefaultAccountButton) ACCOUNT_BUTTON DefaultAccountButton = Balance; // AccountButton: Balance/Equity/Balance-CPR
-input(name=INPUT_DESCRIPTION_DefaultRisk) double DefaultRisk = 0.5; // Risk: Initial risk tolerance in percentage points
+input(name=INPUT_DESCRIPTION_DefaultRisk) double DefaultRisk = QL_FACTORY_RISK; // Risk: Initial risk tolerance in percentage points
 input(name=INPUT_DESCRIPTION_DefaultMoneyRisk) double DefaultMoneyRisk = 0; // MoneyRisk: If > 0, money risk tolerance in currency.
 input(name=INPUT_DESCRIPTION_DefaultPositionSize) double DefaultPositionSize = 0; // PositionSize: If > 0, position size in lots.
 input(name=INPUT_DESCRIPTION_DefaultIncludeOrders) INCLUDE_ORDERS DefaultIncludeOrders = INCLUDE_ORDERS_ALL; // IncludeOrders: Include which orders for portfolio risk?
@@ -335,6 +337,7 @@ int OnInit()
         sets.MoneyRisk = DefaultMoneyRisk; // Risk tolerance in account currency
         if (DefaultMoneyRisk > 0) sets.UseMoneyInsteadOfPercentage = true;
         else sets.UseMoneyInsteadOfPercentage = false;
+        if ((DefaultRisk == QL_FACTORY_RISK) && (DefaultMoneyRisk == 0)) LoadRiskDefault(); // Start with this MT5's last risk, unless the inputs were changed on purpose.
         if (DefaultPositionSize > 0)
         {
             sets.RiskFromPositionSize = true;

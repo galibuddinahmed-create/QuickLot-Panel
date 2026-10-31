@@ -39,9 +39,9 @@ private:
     string           RadiogroupOnFile, RadiogroupOffFile;
 
     // Compact view (see CompactView.mqh).
-    CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_BtnCompactView;
+    CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_CmpBtnRiskMode, m_BtnCompactView;
     CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment, m_CmpEdtCommission;
-    CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRisk, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
+    CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
     CLabel           m_CmpLblCommission, m_CmpLblCommissionUnit, m_CmpLblCommissionInfo;
     // Open trades of the symbol (see QuickLotPositions.mqh).
     CLabel           m_CmpLblPosCaption, m_CmpLblPosTarget;
@@ -278,6 +278,7 @@ private:
     void OnClickBtnCmpOrderType();
     void OnClickBtnCmpSettings();
     void OnClickBtnCmpTP();
+    void OnClickBtnCmpRiskMode();
     void OnClickBtnCompactView();
     void OnEndEditCmpEntry();
     void OnEndEditCmpRisk();
@@ -396,6 +397,7 @@ ON_EVENT(ON_CLICK, m_CmpBtnLines, OnClickBtnCmpLines)
 ON_EVENT(ON_CLICK, m_CmpBtnOrderType, OnClickBtnCmpOrderType)
 ON_EVENT(ON_CLICK, m_CmpBtnSettings, OnClickBtnCmpSettings)
 ON_EVENT(ON_CLICK, m_CmpBtnTP, OnClickBtnCmpTP)
+ON_EVENT(ON_CLICK, m_CmpBtnRiskMode, OnClickBtnCmpRiskMode)
 ON_EVENT(ON_CLICK, m_BtnCompactView, OnClickBtnCompactView)
 ON_EVENT(ON_END_EDIT, m_CmpEdtEntry, OnEndEditCmpEntry)
 ON_EVENT(ON_END_EDIT, m_CmpEdtRisk, OnEndEditCmpRisk)
@@ -3652,6 +3654,7 @@ void CPositionSizeCalculator::OnClickBtnQuickRisk1()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
+    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnClickBtnQuickRisk2()
@@ -3664,6 +3667,7 @@ void CPositionSizeCalculator::OnClickBtnQuickRisk2()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
+    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 // Entry "+" button pressed.
@@ -4891,6 +4895,7 @@ void CPositionSizeCalculator::OnEndEditEdtRiskPIn()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
+    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnEndEditEdtRiskMIn()
@@ -4915,6 +4920,7 @@ void CPositionSizeCalculator::OnEndEditEdtRiskMIn()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
+    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnEndEditEdtPosSize()
@@ -6006,7 +6012,7 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
                     sets.UseMoneyInsteadOfPercentage = true; // Should be set to true whenever the DefaultMoneyRisk is non-zero.
                     if (MathAbs(StringToDouble(var_content) - DefaultMoneyRisk) > MathPow(0.1, AccountCurrencyDigits) / 2) sets.MoneyRisk = DefaultMoneyRisk;
                 }
-                else sets.UseMoneyInsteadOfPercentage = false;
+                else if (StringToDouble(var_content) > 0) sets.UseMoneyInsteadOfPercentage = false; // QuickLot: only when this input was cleared - cash risk set in the panel survives changing other inputs.
             }
             else if (var_name == "Parameter_DefaultPositionSize")
             {
