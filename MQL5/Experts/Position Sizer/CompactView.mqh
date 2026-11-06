@@ -69,6 +69,12 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_SPREAD
 #define TRANSLATION_COMPACT_TOOLTIP_SPREAD "Current spread, in points"
 #endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_SL_ADJUSTED
+#define TRANSLATION_COMPACT_TOOLTIP_SL_ADJUSTED "SL line + spread, used for the order, the lot size, and the R:R"
+#endif
+#ifndef TRANSLATION_COMPACT_TOOLTIP_TP_ADJUSTED
+#define TRANSLATION_COMPACT_TOOLTIP_TP_ADJUSTED "TP line - spread, used for the order, the reward, and the R:R"
+#endif
 #ifndef TRANSLATION_COMPACT_LABEL_POINTS
 #define TRANSLATION_COMPACT_LABEL_POINTS "pts"
 #endif
@@ -190,12 +196,13 @@ void CompactStyleButton(CButton &btn, const color bg, const color border, const 
     btn.Color(text);
 }
 
-// Sets the label's text and color, and duplicates the text into the tooltip because it can be cut off by the narrow column.
-void CompactSetInfo(CLabel &lbl, const string text, const color clr)
+// Sets the label's text and color. The tooltip repeats the text (it can be cut off by the narrow column) unless a separate one is given.
+void CompactSetInfo(CLabel &lbl, const string text, const color clr, const string tooltip = "")
 {
     lbl.Text(text);
     lbl.Color(clr);
-    ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, text);
+    if (tooltip == "") ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, text);
+    else ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, tooltip);
 }
 
 bool CPositionSizeCalculator::CreateCompactObjects()
@@ -461,11 +468,26 @@ void CPositionSizeCalculator::DisplayCompactValues()
         CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted);
     }
 
+    // With spread adjustment on, the lines stay where the trader put them, while the order, the lot size, and the R:R use
+    // the SL widened by the spread and the TP narrowed by the spread. The distances below show it as "line + spread".
+    int spread_points = (int)MathRound(CurrentSpread() / _Point);
+
     //=== Stop-loss
     if (!m_CmpEdtSL.PropFlags()) m_CmpEdtSL.Text(m_EdtSL.Text());
     if (WarningSL != "") CompactSetInfo(m_CmpLblSLInfo, WarningSL, m_CmpPalette.warning);
-    else if (sets.SLDistanceInPoints) CompactSetInfo(m_CmpLblSLInfo, DoubleToString(sets.StopLossLevel, _Digits), m_CmpPalette.muted); // The edit holds points - show the level.
-    else CompactSetInfo(m_CmpLblSLInfo, IntegerToString((int)MathRound(MathAbs(sets.EntryLevel - sets.StopLossLevel) / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS, m_CmpPalette.muted);
+    else if (sets.SLDistanceInPoints) CompactSetInfo(m_CmpLblSLInfo, DoubleToString(RealStopLossLevelFromBase(sets.StopLossLevel), _Digits), m_CmpPalette.muted); // The edit holds points - show the order's level.
+    else
+    {
+        int sl_points = (int)MathRound(MathAbs(sets.EntryLevel - sets.StopLossLevel) / _Point);
+        string sl_info = IntegerToString(sl_points);
+        string sl_tooltip = "";
+        if ((sets.SpreadAdjustmentSL) && (spread_points > 0))
+        {
+            sl_info += "+" + IntegerToString(spread_points);
+            sl_tooltip = TRANSLATION_COMPACT_TOOLTIP_SL_ADJUSTED + ": " + IntegerToString(sl_points) + " + " + IntegerToString(spread_points) + " = " + IntegerToString(sl_points + spread_points) + " " + TRANSLATION_COMPACT_LABEL_POINTS;
+        }
+        CompactSetInfo(m_CmpLblSLInfo, sl_info + " " + TRANSLATION_COMPACT_LABEL_POINTS, m_CmpPalette.muted, sl_tooltip);
+    }
 
     //=== Take-profit
     if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(m_EdtTP.Text());
@@ -474,10 +496,21 @@ void CPositionSizeCalculator::DisplayCompactValues()
     else
     {
         string tp_info;
-        if (sets.TPDistanceInPoints) tp_info = DoubleToString(sets.TakeProfitLevel, _Digits); // The edit holds points - show the level.
-        else tp_info = IntegerToString((int)MathRound(MathAbs(sets.TakeProfitLevel - sets.EntryLevel) / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS;
+        string tp_tooltip = "";
+        if (sets.TPDistanceInPoints) tp_info = DoubleToString(RealTakeProfitLevelFromBase(sets.TakeProfitLevel), _Digits); // The edit holds points - show the order's level.
+        else
+        {
+            int tp_points = (int)MathRound(MathAbs(sets.TakeProfitLevel - sets.EntryLevel) / _Point);
+            tp_info = IntegerToString(tp_points);
+            if ((sets.SpreadAdjustmentTP) && (spread_points > 0) && (tp_points > spread_points)) // RealTakeProfitLevelFromBase() keeps the line's level otherwise.
+            {
+                tp_info += "-" + IntegerToString(spread_points);
+                tp_tooltip = TRANSLATION_COMPACT_TOOLTIP_TP_ADJUSTED + ": " + IntegerToString(tp_points) + " - " + IntegerToString(spread_points) + " = " + IntegerToString(tp_points - spread_points) + " " + TRANSLATION_COMPACT_LABEL_POINTS;
+            }
+            tp_info += " " + TRANSLATION_COMPACT_LABEL_POINTS;
+        }
         if (sets.TakeProfitsNumber > 1) tp_info += " \x00D7" + IntegerToString(sets.TakeProfitsNumber); // Multiple TPs are managed in the full view.
-        CompactSetInfo(m_CmpLblTPInfo, tp_info, m_CmpPalette.muted);
+        CompactSetInfo(m_CmpLblTPInfo, tp_info, m_CmpPalette.muted, tp_tooltip);
     }
     ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_TP_BUTTON + DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
 

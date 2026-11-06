@@ -5667,9 +5667,9 @@ bool CPositionSizeCalculator::SaveSettingsOnDisk(string symbol = "")
         FileWrite(fh, "Parameter_DefaultExpiryMinutes");
         FileWrite(fh, IntegerToString(DefaultExpiryMinutes));
         FileWrite(fh, "Parameter_DefaultSpreadAdjustmentSL");
-        FileWrite(fh, IntegerToString(DefaultSpreadAdjustmentSL));
+        FileWrite(fh, IntegerToString(SpreadAdjustSL));
         FileWrite(fh, "Parameter_DefaultSpreadAdjustmentTP");
-        FileWrite(fh, IntegerToString(DefaultSpreadAdjustmentTP));
+        FileWrite(fh, IntegerToString(SpreadAdjustTP));
         FileWrite(fh, "Parameter_DefaultMaxNumberOfTradesTotal");
         FileWrite(fh, IntegerToString(DefaultMaxNumberOfTradesTotal));
         FileWrite(fh, "Parameter_DefaultMaxNumberOfTradesPerSymbol");
@@ -6162,11 +6162,11 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
             }
             else if (var_name == "Parameter_DefaultSpreadAdjustmentSL")
             {
-                if ((bool)StringToInteger(var_content) != DefaultSpreadAdjustmentSL) sets.SpreadAdjustmentSL = DefaultSpreadAdjustmentSL;
+                if ((bool)StringToInteger(var_content) != SpreadAdjustSL) sets.SpreadAdjustmentSL = SpreadAdjustSL;
             }
             else if (var_name == "Parameter_DefaultSpreadAdjustmentTP")
             {
-                if ((bool)StringToInteger(var_content) != DefaultSpreadAdjustmentTP) sets.SpreadAdjustmentTP = DefaultSpreadAdjustmentTP;
+                if ((bool)StringToInteger(var_content) != SpreadAdjustTP) sets.SpreadAdjustmentTP = SpreadAdjustTP;
             }
             else if (var_name == "Parameter_DefaultMaxNumberOfTradesTotal")
             {

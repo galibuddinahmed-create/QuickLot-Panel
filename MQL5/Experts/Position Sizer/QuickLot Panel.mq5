@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.13"
+#define VERSION "1.14"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 
@@ -103,8 +103,9 @@ input(name=INPUT_DESCRIPTION_DefaultATRPeriod) int DefaultATRPeriod = 14; // ATR
 input(name=INPUT_DESCRIPTION_DefaultATRMultiplierSL) double DefaultATRMultiplierSL = 0; // ATRMultiplierSL: Default ATR multiplier for SL.
 input(name=INPUT_DESCRIPTION_DefaultATRMultiplierTP) double DefaultATRMultiplierTP = 0; // ATRMultiplierTP: Default ATR multiplier for TP.
 input(name=INPUT_DESCRIPTION_DefaultATRTimeframe) ENUM_TIMEFRAMES DefaultATRTimeframe = PERIOD_CURRENT; // ATRTimeframe: Default timeframe for ATR.
-input(name=INPUT_DESCRIPTION_DefaultSpreadAdjustmentSL) bool DefaultSpreadAdjustmentSL = false; // SpreadAdjustmentSL: Adjust SL by Spread value.
-input(name=INPUT_DESCRIPTION_DefaultSpreadAdjustmentTP) bool DefaultSpreadAdjustmentTP = false; // SpreadAdjustmentTP: Adjust TP by Spread value.
+// On by default in QuickLot Panel. Renamed from DefaultSpreadAdjustmentSL/TP so that charts already running the EA pick up the new default.
+input(name=INPUT_DESCRIPTION_DefaultSpreadAdjustmentSL) bool SpreadAdjustSL = true; // SpreadAdjustmentSL: Adjust SL by Spread value.
+input(name=INPUT_DESCRIPTION_DefaultSpreadAdjustmentTP) bool SpreadAdjustTP = true; // SpreadAdjustmentTP: Adjust TP by Spread value.
 input(name=INPUT_DESCRIPTION_DefaultCommission) double DefaultCommission = 0; // Commission: Default one-way commission per 1 lot.
 input(name=INPUT_DESCRIPTION_DefaultCommissionType) COMMISSION_TYPE DefaultCommissionType = COMMISSION_CURRENCY; // CommissionType: Default commission type.
 input(name=INPUT_DESCRIPTION_AutoCommission) bool AutoCommission = true; // AutoCommission: Get commission rules from the broker's server?
@@ -332,6 +333,8 @@ int OnInit()
         sets.ATRMultiplierSL = DefaultATRMultiplierSL;
         sets.ATRMultiplierTP = DefaultATRMultiplierTP;
         sets.ATRTimeframe = DefaultATRTimeframe;
+        sets.SpreadAdjustmentSL = SpreadAdjustSL; // Wasn't initialized for fresh charts in Position Sizer 3.16c.
+        sets.SpreadAdjustmentTP = SpreadAdjustTP;
         sets.EntryType = DefaultEntryType; // If Instant, Entry level will be updated to current Ask/Bid price automatically; if Pending, Entry level will remain intact and StopLevel warning will be issued if needed.
         sets.Risk = DefaultRisk; // Risk tolerance in percentage points
         sets.MoneyRisk = DefaultMoneyRisk; // Risk tolerance in account currency
