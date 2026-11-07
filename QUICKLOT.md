@@ -34,6 +34,13 @@ The script does the following:
 
 To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile **only** `QuickLot Panel.mq5`.
 
+**Every release also goes into the MT5 Kit Installer** (Galib's rule). The installer lives in the `mt5-indicators` repo (local clone `Desktop\mt5 indicator`). Its `make-kit.ps1` packs everything in Fusion's `MQL5`, QuickLot included. After `deploy.ps1`:
+1. Run `make-kit.ps1` there.
+2. Publish an `mt5-indicators` release `vYYYY.MM.DD` (`.1`, `.2` for more that day), uploading `dist\MT5 Kit Installer.exe` as `MT5-Kit-Installer.exe` plus the by-hand zip `mt5-indicators-<tag>.zip`.
+3. Copy the previous release's notes and zip layout, and add the QuickLot version.
+
+The installer doesn't overwrite by default, so the notes must say to tick "Also replace files that differ".
+
 **MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again. A failed compile deletes that terminal's `.ex5`. FTMO has been on 6230 and compiling it since 1.14. City Traders Imperium (still 5830) holds a copy of Fusion's `.ex5`, re-copied by hand after the script runs; whether it loads on that build hasn't been checked.
 
 ## What is different from Position Sizer
