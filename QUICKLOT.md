@@ -34,7 +34,7 @@ The script does the following:
 
 To install by hand, copy the folder to `MQL5\Experts\QuickLot Panel` and compile **only** `QuickLot Panel.mq5`.
 
-**MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again. A failed compile deletes that terminal's `.ex5`. Since 1.13, FTMO and City Traders Imperium (both build 5830) hold a copy of Fusion's `.ex5`, re-copied by hand after the script runs; whether it loads on those builds hasn't been checked.
+**MT5 build requirement:** builds 6090, 6230 and 6241 compile it; builds 5660 and 5830 don't. The original 3.16c code uses `MqlCommission` and `SymbolInfoCommissions`, which old builds lack. Update the terminal (Help → Check Desktop Updates) and run the script again. A failed compile deletes that terminal's `.ex5`. FTMO has been on 6230 and compiling it since 1.14. City Traders Imperium (still 5830) holds a copy of Fusion's `.ex5`, re-copied by hand after the script runs; whether it loads on that build hasn't been checked.
 
 ## What is different from Position Sizer
 
