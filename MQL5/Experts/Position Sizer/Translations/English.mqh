@@ -43,7 +43,7 @@
 #define TRANSLATION_TOOLTIP_TAKEPROFIT_DECREASE "Decrease Take-profit by 1 point"
 
 #define TRANSLATION_CHECKBOX_TPLOCKEDONSL "Lock"
-#define TRANSLATION_TOOLTIP_CHECKBOX_TPLOCKEDONSL "Fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the multiplier. The TP line is hidden. Same as the compact view's TP / R:R button."
+#define TRANSLATION_TOOLTIP_CHECKBOX_TPLOCKEDONSL "Fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the multiplier. The TP line stays on the chart but can't be dragged. Same as the compact view's TP / R:R button."
 
 #define TRANSLATION_LABEL_TAKEPROFIT_MULTIPLE_DISTANCE "TP"
 #define TRANSLATION_LABEL_TAKEPROFIT_MULTIPLE_POINTS "points"

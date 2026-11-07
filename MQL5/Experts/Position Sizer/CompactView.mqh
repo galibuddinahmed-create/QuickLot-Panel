@@ -113,16 +113,16 @@
 #define TRANSLATION_QL_FIXEDRR_LABEL "R:R"
 #endif
 #ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON
-#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON "Click for fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the value you type. The TP line is hidden. New charts in this MT5 start in the mode you used last."
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON "Click for fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the value you type. The TP line stays on the chart but can't be dragged. New charts in this MT5 start in the mode you used last."
 #endif
 #ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF
-#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF "Fixed R:R is on. Click to place the TP yourself: the TP line comes back where the fixed R:R put it."
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF "Fixed R:R is on. Click to place the TP yourself: the TP line stays where the fixed R:R put it, and you can drag it again."
 #endif
 #ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT
 #define TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT "Fixed R:R, after spread and commission (the R:R below shows the result). New charts in this MT5 start with it."
 #endif
 #ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_TP
-#define TRANSLATION_QL_TOOLTIP_FIXEDRR_TP "TP placed for the fixed R:R (its line is hidden). Order TP"
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_TP "TP placed for the fixed R:R (its line follows the SL and can't be dragged). Order TP"
 #endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_BUY
 #define TRANSLATION_COMPACT_TOOLTIP_BUY "Buy the calculated position size. If the setup is for a sell, SL/TP get mirrored first."
@@ -502,7 +502,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
         CompactSetInfo(m_CmpLblSLInfo, sl_info + " " + TRANSLATION_COMPACT_LABEL_POINTS, m_CmpPalette.muted, sl_tooltip);
     }
 
-    //=== Take-profit: placed by you (the edit holds the TP), or fixed R:R (the edit holds the R:R, the TP line is hidden - QuickLotFixedRR.mqh)
+    //=== Take-profit: placed by you (the edit holds the TP), or fixed R:R (the edit holds the R:R, the TP line is locked - QuickLotFixedRR.mqh)
     bool fixed_rr = sets.TPLockedOnSL;
     if (fixed_rr)
     {
@@ -537,7 +537,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
             tp_info += " " + TRANSLATION_COMPACT_LABEL_POINTS;
         }
         if (sets.TakeProfitsNumber > 1) tp_info += " \x00D7" + IntegerToString(sets.TakeProfitsNumber); // Multiple TPs are managed in the full view.
-        if (fixed_rr) // The line is hidden, so the tooltip gives the price.
+        if (fixed_rr) // The tooltip also gives the order's TP price.
         {
             string order_tp = TRANSLATION_QL_TOOLTIP_FIXEDRR_TP + " " + DoubleToString(RealTakeProfitLevelFromBase(sets.TakeProfitLevel), _Digits);
             if (tp_tooltip != "") tp_tooltip = order_tp + ". " + tp_tooltip;
@@ -866,7 +866,7 @@ void CPositionSizeCalculator::OnClickBtnCmpTP()
 {
     m_CmpEdtTP.PropFlags(0); // The edit changes meaning (TP <-> R:R), so it gets refilled.
     m_ChkTPLockedOnSL.Checked(!sets.TPLockedOnSL);
-    OnChangeChkTPLockedOnSL(); // Moves the TP for the fixed R:R, hides or shows the TP line, and remembers the mode.
+    OnChangeChkTPLockedOnSL(); // Moves the TP for the fixed R:R, locks or unlocks the TP line, and remembers the mode.
     DisplayCompactValues();
     ChartRedraw();
 }

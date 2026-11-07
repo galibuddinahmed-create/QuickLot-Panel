@@ -4,13 +4,12 @@
 //|          Built on Position Sizer by EarnForex.com (Apache 2.0)   |
 //+------------------------------------------------------------------+
 // Fixed R:R mode is Position Sizer's "TP locked on SL" (sets.TPLockedOnSL), with the TP multiplier (sets.TPMultiplier) as the R:R.
-// QuickLot changes three things about it:
+// QuickLot changes two things about it:
 // 1. The TP is placed so that the panel's R:R - after the spread adjustment and the commission - equals the multiplier.
 //    Position Sizer only multiplies the bare SL distance.
-// 2. The TP line and its labels are hidden: the TP follows the SL and isn't dragged. The line object stays on the chart,
-//    because the calculations read the TP from it. QL_TPPeriods() is used wherever Position Sizer shows a TP object.
-// 3. The mode and the R:R are kept in this MT5's own MQL5\Files folder, and a chart without settings of its own starts with them
+// 2. The mode and the R:R are kept in this MT5's own MQL5\Files folder, and a chart without settings of its own starts with them
 //    (removing the panel from a chart deletes that chart's settings). Not FILE_COMMON: each MT5 keeps its own, like the risk.
+// The TP line stays visible but can't be dragged: Position Sizer makes the main TP line unselectable while TP is locked on SL.
 // The compact view's strings for this mode are in CompactView.mqh, which is included first.
 
 #define QL_TP_DEFAULT_FILE (SETTINGS_FOLDER + "TPDefault.txt") // One line: fixed or free, TAB, the R:R.
@@ -18,35 +17,6 @@
 #define QL_TP_FREE "free"
 
 double QL_RiskPerLot = 0; // Loss per 1 lot at the SL: the (spread-adjusted) SL distance plus the commission. Set by CalculateRiskAndPositionSize().
-
-// Timeframes for a TP line or label that Position Sizer is about to show: none while fixed R:R hides them.
-int QL_TPPeriods()
-{
-    if (sets.TPLockedOnSL) return OBJ_NO_PERIODS;
-    return OBJ_ALL_PERIODS;
-}
-
-void QL_SetTPObjectsVisible(const string postfix, const bool visible)
-{
-    int line_periods = OBJ_NO_PERIODS, label_periods = OBJ_NO_PERIODS, additional_periods = OBJ_NO_PERIODS;
-    if (visible)
-    {
-        line_periods = OBJ_ALL_PERIODS;
-        if (ShowMainLineLabels) label_periods = OBJ_ALL_PERIODS;
-        if (ShowAdditionalTPLabel) additional_periods = OBJ_ALL_PERIODS;
-    }
-    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + postfix, OBJPROP_TIMEFRAMES, line_periods);
-    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + postfix, OBJPROP_TIMEFRAMES, label_periods);
-    ObjectSetInteger(ChartID(), ObjectPrefix + "TPAdditionalLabel" + postfix, OBJPROP_TIMEFRAMES, additional_periods);
-}
-
-// Hides the TP lines and their labels in fixed R:R mode. Otherwise shows them the way Position Sizer does (lines on, TP set).
-void ApplyTPObjectsVisibility()
-{
-    QL_SetTPObjectsVisible("", (!sets.TPLockedOnSL) && (sets.ShowLines) && (sets.TakeProfitLevel > 0));
-    for (int i = 1; i < sets.TakeProfitsNumber; i++)
-        QL_SetTPObjectsVisible(IntegerToString(i), (!sets.TPLockedOnSL) && (sets.ShowLines) && (sets.TP[i] > 0));
-}
 
 // The R:R the panel would show (MainOutputRR in CalculateRiskAndPositionSize()) with the main TP line at level.
 // -1 while the position size isn't known.
