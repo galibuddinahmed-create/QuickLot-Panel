@@ -108,8 +108,21 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_TP
 #define TRANSLATION_COMPACT_TOOLTIP_TP "Take-profit (0 - none)"
 #endif
-#ifndef TRANSLATION_COMPACT_TOOLTIP_TP_BUTTON
-#define TRANSLATION_COMPACT_TOOLTIP_TP_BUTTON "Set TP at the SL distance multiplied by "
+// Fixed R:R (QuickLotFixedRR.mqh):
+#ifndef TRANSLATION_QL_FIXEDRR_LABEL
+#define TRANSLATION_QL_FIXEDRR_LABEL "R:R"
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON "Click for fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the value you type. The TP line is hidden. New charts in this MT5 start in the mode you used last."
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF "Fixed R:R is on. Click to place the TP yourself: the TP line comes back where the fixed R:R put it."
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT "Fixed R:R, after spread and commission (the R:R below shows the result). New charts in this MT5 start with it."
+#endif
+#ifndef TRANSLATION_QL_TOOLTIP_FIXEDRR_TP
+#define TRANSLATION_QL_TOOLTIP_FIXEDRR_TP "TP placed for the fixed R:R (its line is hidden). Order TP"
 #endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_BUY
 #define TRANSLATION_COMPACT_TOOLTIP_BUY "Buy the calculated position size. If the setup is for a sell, SL/TP get mirrored first."
@@ -233,7 +246,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!EditCreate(CompactTabList, m_CmpEdtSL, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpEdtSL", "", TRANSLATION_COMPACT_TOOLTIP_SL))                                                return false;
     if (!LabelCreate(CompactTabList, m_CmpLblSLInfo, info_x, y, right, y + row_height, "m_CmpLblSLInfo", ""))                                                                                    return false;
     y += row_height + gap;
-    if (!ButtonCreate(CompactTabList, m_CmpBtnTP, pad, y, pad + CMP_S(30), y + row_height, "m_CmpBtnTP", TRANSLATION_COMPACT_LABEL_TP))                                                           return false; // Like the TP button of the Main tab.
+    if (!ButtonCreate(CompactTabList, m_CmpBtnTP, pad, y, pad + label_width, y + row_height, "m_CmpBtnTP", TRANSLATION_COMPACT_LABEL_TP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON))           return false; // Switches TP <-> fixed R:R, like the Risk button switches % <-> cash.
     if (!EditCreate(CompactTabList, m_CmpEdtTP, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpEdtTP", "", TRANSLATION_COMPACT_TOOLTIP_TP))                                                return false;
     if (!LabelCreate(CompactTabList, m_CmpLblTPInfo, info_x, y, right, y + row_height, "m_CmpLblTPInfo", ""))                                                                                    return false;
     y += row_height + gap;
@@ -489,8 +502,22 @@ void CPositionSizeCalculator::DisplayCompactValues()
         CompactSetInfo(m_CmpLblSLInfo, sl_info + " " + TRANSLATION_COMPACT_LABEL_POINTS, m_CmpPalette.muted, sl_tooltip);
     }
 
-    //=== Take-profit
-    if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(m_EdtTP.Text());
+    //=== Take-profit: placed by you (the edit holds the TP), or fixed R:R (the edit holds the R:R, the TP line is hidden - QuickLotFixedRR.mqh)
+    bool fixed_rr = sets.TPLockedOnSL;
+    if (fixed_rr)
+    {
+        m_CmpBtnTP.Text(TRANSLATION_QL_FIXEDRR_LABEL);
+        ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF);
+        ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT);
+        if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
+    }
+    else
+    {
+        m_CmpBtnTP.Text(TRANSLATION_COMPACT_LABEL_TP);
+        ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON);
+        ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_TP);
+        if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(m_EdtTP.Text());
+    }
     if (WarningTP != "") CompactSetInfo(m_CmpLblTPInfo, WarningTP, m_CmpPalette.warning);
     else if (sets.TakeProfitLevel == 0) CompactSetInfo(m_CmpLblTPInfo, "\x2014", m_CmpPalette.muted);
     else
@@ -510,9 +537,14 @@ void CPositionSizeCalculator::DisplayCompactValues()
             tp_info += " " + TRANSLATION_COMPACT_LABEL_POINTS;
         }
         if (sets.TakeProfitsNumber > 1) tp_info += " \x00D7" + IntegerToString(sets.TakeProfitsNumber); // Multiple TPs are managed in the full view.
+        if (fixed_rr) // The line is hidden, so the tooltip gives the price.
+        {
+            string order_tp = TRANSLATION_QL_TOOLTIP_FIXEDRR_TP + " " + DoubleToString(RealTakeProfitLevelFromBase(sets.TakeProfitLevel), _Digits);
+            if (tp_tooltip != "") tp_tooltip = order_tp + ". " + tp_tooltip;
+            else tp_tooltip = order_tp;
+        }
         CompactSetInfo(m_CmpLblTPInfo, tp_info, m_CmpPalette.muted, tp_tooltip);
     }
-    ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_TP_BUTTON + DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
 
     //=== Position size and reward/risk
     m_CmpLblLotsValue.Text(FormatDouble(DoubleToString(OutputPositionSize, LotStep_digits), LotStep_digits));
@@ -829,9 +861,14 @@ void CPositionSizeCalculator::OnClickBtnCmpSettings()
     SwitchToFullView();
 }
 
+// Switches between placing the TP yourself and the fixed R:R (QuickLotFixedRR.mqh). The same switch as the Main tab's Lock checkbox.
 void CPositionSizeCalculator::OnClickBtnCmpTP()
 {
-    ProcessTPChange(true); // Same as the TP button of the Main tab: TP = SL distance x TP multiplier.
+    m_CmpEdtTP.PropFlags(0); // The edit changes meaning (TP <-> R:R), so it gets refilled.
+    m_ChkTPLockedOnSL.Checked(!sets.TPLockedOnSL);
+    OnChangeChkTPLockedOnSL(); // Moves the TP for the fixed R:R, hides or shows the TP line, and remembers the mode.
+    DisplayCompactValues();
+    ChartRedraw();
 }
 
 // Switches between % and cash. CalculateRiskAndPositionSize() keeps sets.Risk and sets.MoneyRisk both current, so the risk
@@ -906,8 +943,16 @@ void CPositionSizeCalculator::OnEndEditCmpSL()
 void CPositionSizeCalculator::OnEndEditCmpTP()
 {
     m_CmpEdtTP.PropFlags(0); // Reset the 'being edited' flag.
-    m_EdtTP.Text(m_CmpEdtTP.Text());
-    OnEndEditEdtTP();
+    if (sets.TPLockedOnSL) // Fixed R:R: the edit holds the R:R, which is the Main tab's TP multiplier.
+    {
+        m_EdtTPMultiplier.Text(m_CmpEdtTP.Text());
+        OnEndEditEdtTPMultiplier(); // Also moves the TP and remembers the R:R.
+    }
+    else
+    {
+        m_EdtTP.Text(m_CmpEdtTP.Text());
+        OnEndEditEdtTP();
+    }
     DisplayCompactValues();
 }
 

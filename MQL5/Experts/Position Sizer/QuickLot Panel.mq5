@@ -9,9 +9,10 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.14"
+#define VERSION "1.15"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
+#define QL_FACTORY_TP_MULTIPLIER 1 // The TP_Multiplier input as shipped. Like the risk, any other value wins over the remembered fixed R:R.
 
 #include "Translations\English.mqh"
 //#include "Translations\Arabic.mqh"
@@ -34,6 +35,7 @@
 #include "QuickLotCommission.mqh"
 #include "QuickLotPositions.mqh"
 #include "QuickLotRiskDefault.mqh"
+#include "QuickLotFixedRR.mqh"
 #include "QuickLotTrading.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
@@ -397,6 +399,7 @@ int OnInit()
         sets.WasSelectedTakeProfitLine = false;
         sets.WasSelectedStopPriceLine = false;
         sets.TPLockedOnSL = DefaultTPLockedOnSL;
+        if ((!DefaultTPLockedOnSL) && (MathAbs(TP_Multiplier - QL_FACTORY_TP_MULTIPLIER) < 0.0000001)) LoadTPDefault(); // Start in this MT5's last TP mode (fixed R:R or not) and R:R, unless the inputs were changed on purpose.
         sets.TrailingStopPoints = DefaultTrailingStop;
         sets.BreakEvenPoints = DefaultBreakEven;
         sets.ExpiryMinutes = DefaultExpiryMinutes;
@@ -991,6 +994,7 @@ void OnChartEvent(const int id,
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTABLE, true);
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, sets.WasSelectedTakeProfitLine);
                     ExtDialog.ResetChkTPLockedOnSL();
+                    SaveTPDefault(); // QuickLot: fixed R:R is off now - new charts in this MT5 start that way.
                 }
                 if (TickSize > 0) price = NormalizeDouble(MathRound(price / TickSize) * TickSize, _Digits);
                 ObjectSetDouble(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_PRICE, price);

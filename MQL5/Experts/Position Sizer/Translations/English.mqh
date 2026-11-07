@@ -34,7 +34,7 @@
 // Take-profit
 #define TRANSLATION_LABEL_TAKEPROFIT "Take-profit"
 #define TRANSLATION_BUTTON_TP "TP"
-#define TRANSLATION_TOOLTIP_TP_MULTIPLIER "TP Multiplier for SL value"
+#define TRANSLATION_TOOLTIP_TP_MULTIPLIER "TP multiplier for the SL value. With Lock on, it is the fixed R:R after spread and commission."
 
 #define TRANSLATION_TOOLTIP_TAKEPROFIT_ADD "Add a take-profit level"
 #define TRANSLATION_TOOLTIP_BUTTON_TP "Set TP based on SL"
@@ -43,7 +43,7 @@
 #define TRANSLATION_TOOLTIP_TAKEPROFIT_DECREASE "Decrease Take-profit by 1 point"
 
 #define TRANSLATION_CHECKBOX_TPLOCKEDONSL "Lock"
-#define TRANSLATION_TOOLTIP_CHECKBOX_TPLOCKEDONSL "Lock take-profit distance on stop-loss distance using the given multiplier?"
+#define TRANSLATION_TOOLTIP_CHECKBOX_TPLOCKEDONSL "Fixed R:R: the TP follows the SL so that the R:R after spread and commission equals the multiplier. The TP line is hidden. Same as the compact view's TP / R:R button."
 
 #define TRANSLATION_LABEL_TAKEPROFIT_MULTIPLE_DISTANCE "TP"
 #define TRANSLATION_LABEL_TAKEPROFIT_MULTIPLE_POINTS "points"
@@ -472,7 +472,7 @@
 #define INPUT_DESCRIPTION_DefaultPanelPositionX "PanelPositionX: Panel's X coordinate."
 #define INPUT_DESCRIPTION_DefaultPanelPositionY "PanelPositionY: Panel's Y coordinate."
 #define INPUT_DESCRIPTION_DefaultPanelPositionCorner "PanelPositionCorner: Panel's corner."
-#define INPUT_DESCRIPTION_DefaultTPLockedOnSL "TPLockedOnSL: Lock TP to (multiplied) SL distance."
+#define INPUT_DESCRIPTION_DefaultTPLockedOnSL "TPLockedOnSL: Fixed R:R - TP from the SL at the TP multiplier, after spread and commission."
 #define INPUT_DESCRIPTION_DefaultTrailingStop "TrailingStop: For the Trading tab."
 #define INPUT_DESCRIPTION_DefaultBreakEven "BreakEven: For the Trading tab."
 #define INPUT_DESCRIPTION_DefaultExpiryMinutes "ExpiryMinutes: Pending order expiration in minutes. Min = 2."
@@ -501,7 +501,7 @@
 #define INPUT_DESCRIPTION_SwitchTPPointsLevelHotKey "SwitchTPPointsLevelHotKey: Switch TP between points and level."
 #define INPUT_DESCRIPTION_SwitchStopLimitPointsLevelHotKey "Switch stop-limit price between points and level."
 #define INPUT_GROUP_DESCRIPTION_MISCELLANEOUS "Miscellaneous"
-#define INPUT_DESCRIPTION_TP_Multiplier "TP Multiplier for SL value (for take-profit button)."
+#define INPUT_DESCRIPTION_TP_Multiplier "TP Multiplier for SL value (take-profit button and fixed R:R)."
 #define INPUT_DESCRIPTION_UseCommissionToSetTPDistance "UseCommissionToSetTPDistance: For TP button."
 #define INPUT_DESCRIPTION_ShowSpread "ShowSpread: Show current spread in points or as an SL ratio."
 #define INPUT_DESCRIPTION_AdditionalFunds "AdditionalFunds: Added to account balance for risk calculation."
