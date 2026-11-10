@@ -38,6 +38,8 @@ void DoTrade()
     // QuickLot Panel: warn before sending outside the trading session (QuickLotTrading.mqh); failed sends get an alert at the end.
     if (!ConfirmTradingSession()) return;
     RecordOrderError("", 0);
+    bool ask_for_confirmation; // QuickLot Panel: a market order is confirmed first, then sized from the price at that moment (QuickLotTrading.mqh).
+    if (!QL_ConfirmThenSizeMarketOrder(ask_for_confirmation)) return;
 
     if (OutputPositionSize <= 0)
     {
@@ -601,7 +603,7 @@ void DoTrade()
             PositionSizeToArray(PositionSize);
         }
         
-        if ((sets.AskForConfirmation) && (!CheckConfirmation(ot, PositionSize, RealStopLossLevelFromBase(sets.StopLossLevel), RealTakeProfitLevelFromBase(sets.TakeProfitLevel))))
+        if ((ask_for_confirmation) && (!CheckConfirmation(ot, PositionSize, RealStopLossLevelFromBase(sets.StopLossLevel), RealTakeProfitLevelFromBase(sets.TakeProfitLevel)))) // QuickLot: already asked.
         {
             return;
         }
@@ -904,6 +906,7 @@ bool CheckConfirmation(const ENUM_ORDER_TYPE ot, const double PositionSize, cons
         message += "\n";
     }
     if (expiry > 0) message += TRANSLATION_LABEL_EXPIRY + ": " + TimeToString(expiry, TIME_DATE|TIME_MINUTES|TIME_SECONDS);
+    if (QL_ConfirmationNote != "") message += "\n" + QL_ConfirmationNote; // QuickLot Panel (QuickLotTrading.mqh).
 
     int ret = MessageBox(message, caption, MB_OKCANCEL | MB_ICONWARNING);
     if (ret == IDCANCEL)
