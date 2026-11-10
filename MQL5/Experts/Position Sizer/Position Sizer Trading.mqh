@@ -698,6 +698,7 @@ void DoTrade()
     
                     ulong order = result.order;
                     Print(TRANSLATION_MESSAGE_ORDER_ID + ": ", order);
+                    QL_RecordOpenedPosition(order); // QuickLot Panel: for the trim after the fill (QuickLotTrading.mqh).
     
                     ulong deal = result.deal;
                     Print(TRANSLATION_MESSAGE_DEAL_ID + ": ", deal);
@@ -750,6 +751,7 @@ void DoTrade()
         {
             Alert(TRANSLATION_MESSAGE_FAILED_TO_PLACE_SL_TP);
         }
+        QL_TrimAfterFill(); // QuickLot Panel: if the risk at the fill is above the risk set, close the extra lots (QuickLotTrading.mqh).
     }    
         
     AlertOrderErrors(); // QuickLot Panel: rejected orders are shown in an alert, not just in the Experts log.

@@ -8111,6 +8111,8 @@ void CalculateRiskAndPositionSize()
     if (TickSize == 0) return;
     OutputRiskMoney = Round((StopLoss * UnitCost / TickSize + 2 * commission) * OutputPositionSize, AccountCurrencyDigits);
     QL_RiskPerLot = StopLoss * UnitCost / TickSize + 2 * commission; // QuickLot: for the fixed R:R (QuickLotFixedRR.mqh).
+    QL_LossPerPricePerLot = UnitCost / TickSize; // QuickLot: for the trim after a fill (QuickLotTrading.mqh).
+    QL_CommissionPerLot = 2 * commission;
     // Risk money from the base (unadjusted) SL distance - the TP-from-multiplier derivation works off the base SL per the reference implementation.
     double base_sl_distance = StopLoss;
     if ((sets.SpreadAdjustmentSL) && (base_sl_distance > 0))
