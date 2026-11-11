@@ -8097,7 +8097,8 @@ void CalculateRiskAndPositionSize()
         }
         else
         {
-            PositionSize = Round(RiskMoney / (StopLoss * UnitCost / TickSize + 2 * commission), LotStep_digits, RoundDown);
+            double fill_room = QL_SizingBuffer(); // QuickLot: a market order's size leaves room for a slightly worse fill (QuickLotTrading.mqh).
+            PositionSize = Round(RiskMoney / ((StopLoss + fill_room) * UnitCost / TickSize + 2 * commission), LotStep_digits, RoundDown);
             OutputPositionSize = PositionSize;
         }
     }

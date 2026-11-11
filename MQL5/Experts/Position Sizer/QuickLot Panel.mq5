@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.19"
+#define VERSION "1.20"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 #define QL_FACTORY_TP_MULTIPLIER 1 // The TP_Multiplier input as shipped. Like the risk, any other value wins over the remembered fixed R:R.
@@ -126,6 +126,8 @@ input(name=INPUT_DESCRIPTION_DefaultCommentary) string DefaultCommentary = ""; /
 input(name=INPUT_DESCRIPTION_DefaultCommentAutoSuffix) bool DefaultCommentAutoSuffix = false; // AutoSuffix: Automatic suffix for order comment in Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultCommentBalance) bool DefaultCommentBalance = false; // CommentBalance: Add current balance in front of order comment?
 input bool CommentTimeframe = true; // CommentTimeframe: Start order comments with the chart's timeframe (e.g. H1)?
+input bool SizeForFillMoves = true; // SizeForFillMoves: Size market orders for a fill a little worse than now (largest half-second move of the last minute)?
+input bool TrimAfterFill = false; // TrimAfterFill: If a market order's risk at the fill is above the risk set, close the extra lots?
 input(name=INPUT_DESCRIPTION_DefaultDisableTradingWhenLinesAreHidden) bool DefaultDisableTradingWhenLinesAreHidden = false; // DisableTradingWhenLinesAreHidden: for Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultMaxSlippage) int DefaultMaxSlippage = 0; // MaxSlippage: Maximum slippage for Trading tab.
 input(name=INPUT_DESCRIPTION_DefaultMaxSpread) int DefaultMaxSpread = 0; // MaxSpread: Maximum spread for Trading tab.

@@ -471,14 +471,14 @@ void CPositionSizeCalculator::DisplayCompactValues()
         ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK_CASH);
         string risk_percent = "0";
         if (AccSize != 0) risk_percent = FormatDouble(DoubleToString(Round(OutputRiskMoney / AccSize * 100, 2), 2));
-        CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.muted);
+        CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.muted, QL_FillBufferNote());
     }
     else
     {
         m_CmpBtnRiskMode.Text(TRANSLATION_COMPACT_LABEL_RISK);
         if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskPIn.Text());
         ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK);
-        CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted);
+        CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted, QL_FillBufferNote());
     }
 
     // With spread adjustment on, the lines stay where the trader put them, while the order, the lot size, and the R:R use

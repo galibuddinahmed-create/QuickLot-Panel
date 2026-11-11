@@ -4,7 +4,8 @@
 //|          Built on Position Sizer by EarnForex.com (Apache 2.0)   |
 //+------------------------------------------------------------------+
 // Used by DoTrade(): warns before sending an order outside the symbol's trading session, sizes a market order from the price at the
-// moment it is confirmed, trims it if the fill came out above the risk, and reports broker rejections in an alert.
+// moment it is confirmed, reports the risk at the fill (and trims it if TrimAfterFill is on), and reports broker rejections in an alert.
+// Used by CalculateRiskAndPositionSize(): the room a market order's size leaves for the fill (SizeForFillMoves).
 
 #ifndef TRANSLATION_QL_MARKET_CLOSED_NOW
 #define TRANSLATION_QL_MARKET_CLOSED_NOW "is outside its trading session right now, so the broker will most likely reject the order."
@@ -54,6 +55,18 @@
 #ifndef TRANSLATION_QL_TRIM_FAILED
 #define TRANSLATION_QL_TRIM_FAILED "the risk at the fill is above your risk, but closing the extra lots failed"
 #endif
+#ifndef TRANSLATION_QL_OVER_NOT_TRIMMED
+#define TRANSLATION_QL_OVER_NOT_TRIMMED "above your risk (TrimAfterFill is off)"
+#endif
+#ifndef TRANSLATION_QL_FILL_ROOM
+#define TRANSLATION_QL_FILL_ROOM "The size leaves room for a fill up to"
+#endif
+#ifndef TRANSLATION_QL_FILL_ROOM_WHY
+#define TRANSLATION_QL_FILL_ROOM_WHY "worse than the price now (the largest half-second move of the last minute), so the risk here is a little below what you set"
+#endif
+
+#define QL_FILL_WINDOW_MSC 500     // The broker fills within about this long of the price the size is worked out for (130-430 ms in the logs).
+#define QL_FILL_LOOKBACK_MSC 60000 // The moves of this last stretch of time are measured.
 
 string LastOrderError = "";  // Description of the last failed order send in DoTrade(). Empty if none.
 uint LastOrderRetcode = 0;
@@ -61,6 +74,60 @@ string QL_ConfirmationNote = ""; // An extra line at the end of CheckConfirmatio
 double QL_LossPerPricePerLot = 0; // Money lost per lot for each 1.0 of price between the entry and the SL. Set by CalculateRiskAndPositionSize().
 double QL_CommissionPerLot = 0;   // Commission per lot, both ways, as the panel's risk counts it. Set by CalculateRiskAndPositionSize().
 ulong QL_OpenedTickets[];         // Market positions opened by the current DoTrade() call, for QL_TrimAfterFill().
+double QL_SizingFillBuffer = 0;   // The room (in price) the current size leaves for the fill. 0 when off or for pending orders.
+double QL_FillBuffer = 0;         // QL_FillMoveBuffer()'s last result,
+int QL_FillBufferSide = 0;        // for buys (1) or sells (-1),
+ulong QL_FillBufferTime = 0;      // worked out at this GetTickCount64().
+
+// How much worse than the price now a market order may fill: the largest move against the trade within any half second of the
+// last minute (the ask rising for a buy, the bid falling for a sell). Worked out at most once a second. 0 without ticks.
+double QL_FillMoveBuffer(const bool is_buy)
+{
+    int side = -1;
+    if (is_buy) side = 1;
+    ulong now = GetTickCount64();
+    if ((side == QL_FillBufferSide) && (now - QL_FillBufferTime < 1000)) return QL_FillBuffer;
+    QL_FillBufferSide = side;
+    QL_FillBufferTime = now;
+    QL_FillBuffer = 0;
+
+    MqlTick last;
+    if ((!SymbolInfoTick(SymbolForTrading, last)) || (last.time_msc <= QL_FILL_LOOKBACK_MSC)) return 0;
+    MqlTick ticks[];
+    int n = CopyTicksRange(SymbolForTrading, ticks, COPY_TICKS_INFO, (ulong)(last.time_msc - QL_FILL_LOOKBACK_MSC), (ulong)last.time_msc);
+    double buffer = 0;
+    for (int i = 0; i < n - 1; i++)
+    {
+        double from = ticks[i].bid;
+        if (is_buy) from = ticks[i].ask;
+        if (from <= 0) continue;
+        for (int k = i + 1; (k < n) && (ticks[k].time_msc - ticks[i].time_msc <= QL_FILL_WINDOW_MSC); k++)
+        {
+            double move = from - ticks[k].bid;
+            if (is_buy) move = ticks[k].ask - from;
+            if ((move > buffer) && (ticks[k].bid > 0) && (ticks[k].ask > 0)) buffer = move;
+        }
+    }
+    QL_FillBuffer = buffer;
+    return buffer;
+}
+
+// The room for the fill that CalculateRiskAndPositionSize() adds to the SL distance when it works out the size: market orders only,
+// so that a fill a little worse than the price now still keeps the risk within what you set.
+double QL_SizingBuffer()
+{
+    QL_SizingFillBuffer = 0;
+    if ((!SizeForFillMoves) || (sets.EntryType != Instant) || (tStopLossLevel <= 0) || (tStopLossLevel == tEntryLevel)) return 0;
+    QL_SizingFillBuffer = QL_FillMoveBuffer(tStopLossLevel < tEntryLevel);
+    return QL_SizingFillBuffer;
+}
+
+// For the compact view's tooltips: the room the size leaves for the fill, or "" if none.
+string QL_FillBufferNote()
+{
+    if (QL_SizingFillBuffer <= 0) return "";
+    return TRANSLATION_QL_FILL_ROOM + " " + IntegerToString((int)MathRound(QL_SizingFillBuffer / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS + " " + TRANSLATION_QL_FILL_ROOM_WHY + ".";
+}
 
 // Returns false if the symbol is outside its trading sessions now (according to the symbol's session table).
 // next_open_info gets a " Trading resumes in about ... (HH:MM your time)." text when the next session start is known.
@@ -171,10 +238,11 @@ void QL_RecordOpenedPosition(const ulong order)
     QL_OpenedTickets[n] = order;
 }
 
-// The trim after the fill. The size is worked out for the price just before the order is sent, but the broker fills it a moment
-// later. When the fill is a little worse, the distance to the SL - and so the risk - is a little bigger than planned.
-// If the risk at the fill price is above the risk you set, the extra lots are closed at once. The SL and TP stay.
-// A fill that leaves the risk below the limit is left as it is. Only for a single position on a hedging account:
+// The report after the fill. The size is worked out for the price just before the order is sent, but the broker fills it a moment
+// later. When the fill is worse, the distance to the SL - and so the risk - is bigger than planned. SizeForFillMoves leaves room for
+// that, so the risk at the fill should only rarely be above the risk you set. The Experts log gets the risk at the fill either way.
+// With TrimAfterFill on (off by default), a risk above the limit is cut back at once by closing the extra lots; the SL and TP stay.
+// Only for a single position on a hedging account:
 // in netting mode a position can hold earlier volume, and with multiple TPs (or a split over the broker's maximum) there are several.
 void QL_TrimAfterFill()
 {
@@ -206,11 +274,16 @@ void QL_TrimAfterFill()
     double risk_per_lot = MathAbs(open - sl) * QL_LossPerPricePerLot + QL_CommissionPerLot;
     double risk = risk_per_lot * volume;
     string currency = AccountInfoString(ACCOUNT_CURRENCY);
-    string info = PANEL_NAME + ": " + SymbolForTrading + " " + TRANSLATION_QL_FILLED_AT + " " + DoubleToString(open, _Digits) + " (" + TRANSLATION_QL_SIZED_FOR + " " + DoubleToString(sets.EntryLevel, _Digits) + "), " +
+    string info = PANEL_NAME + ": " + SymbolForTrading + " " + TRANSLATION_QL_FILLED_AT + " " + DoubleToString(open, _Digits) + " (" + TRANSLATION_QL_SIZED_FOR + " " + DoubleToString(sets.EntryLevel, _Digits) + " + " + IntegerToString((int)MathRound(QL_SizingFillBuffer / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS + "), " +
                   TRANSLATION_QL_RISK_AT_FILL + " " + DoubleToString(risk, 2) + " " + currency + ", " + TRANSLATION_QL_RISK_LIMIT + " " + DoubleToString(RiskMoney, 2) + " " + currency;
     if (risk <= RiskMoney + 0.005)
     {
         Print(info + ".");
+        return;
+    }
+    if (!TrimAfterFill)
+    {
+        Print(info + " - " + TRANSLATION_QL_OVER_NOT_TRIMMED + ".");
         return;
     }
 
