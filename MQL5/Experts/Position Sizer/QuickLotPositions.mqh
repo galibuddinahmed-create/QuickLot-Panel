@@ -10,6 +10,7 @@
 // Each of those positions also gets its own TP line on the chart (dashed; dotted at the target R:R when the trade has no
 // TP yet). Its label shows the R:R live while the line is dragged, and releasing it moves the trade's TP there.
 // The panel's own entry / SL / TP lines stay for the next trade. Stop-losses are never changed.
+// In fixed R:R mode, a new market order's TP is set this way right after the fill (QL_FixedRRTPAfterFill(), QuickLotTrading.mqh).
 
 #ifndef TRANSLATION_QL_POSITION_NO_SL
 #define TRANSLATION_QL_POSITION_NO_SL "no SL"
@@ -196,9 +197,9 @@ string QL_PositionTooltip(const QLPosition &p, const double commission)
     return tip;
 }
 
-// Asks (if the Trading tab's "Ask for confirmation" is on) and moves the position's TP to new_tp. The SL stays.
+// Asks (if confirm and the Trading tab's "Ask for confirmation" are on) and moves the position's TP to new_tp. The SL stays.
 // Returns true if the broker moved it.
-bool QL_ApplyPositionTP(const QLPosition &p, const double new_tp, const double commission_reward)
+bool QL_ApplyPositionTP(const QLPosition &p, const double new_tp, const double commission_reward, const bool confirm = true)
 {
     string trade = PANEL_NAME + ": #" + (string)p.ticket + " ";
     int digits = (int)SymbolInfoInteger(p.symbol, SYMBOL_DIGITS);
@@ -226,7 +227,7 @@ bool QL_ApplyPositionTP(const QLPosition &p, const double new_tp, const double c
     double rr = 0;
     if (QL_RRAtPrice(p, new_tp, commission_reward, rr)) change += " (R:R " + DoubleToString(rr, 2) + ")";
 
-    if ((sets.AskForConfirmation) && (!MQLInfoInteger(MQL_TESTER)))
+    if ((confirm) && (sets.AskForConfirmation) && (!MQLInfoInteger(MQL_TESTER)))
     {
         string sl = "none";
         if (p.sl > 0) sl = DoubleToString(p.sl, digits);

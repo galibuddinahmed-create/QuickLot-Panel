@@ -4,7 +4,8 @@
 //|          Built on Position Sizer by EarnForex.com (Apache 2.0)   |
 //+------------------------------------------------------------------+
 // Used by DoTrade(): warns before sending an order outside the symbol's trading session, sizes a market order from the price at the
-// moment it is confirmed, reports the risk at the fill (and trims it if TrimAfterFill is on), and reports broker rejections in an alert.
+// moment it is confirmed, reports the risk at the fill (and trims it if TrimAfterFill is on), moves a fixed R:R TP to the R:R from the
+// fill, and reports broker rejections in an alert.
 // Used by CalculateRiskAndPositionSize(): the room a market order's size leaves for the fill (SizeForFillMoves).
 
 #ifndef TRANSLATION_QL_MARKET_CLOSED_NOW
@@ -73,7 +74,7 @@ uint LastOrderRetcode = 0;
 string QL_ConfirmationNote = ""; // An extra line at the end of CheckConfirmation()'s message. Empty if none.
 double QL_LossPerPricePerLot = 0; // Money lost per lot for each 1.0 of price between the entry and the SL. Set by CalculateRiskAndPositionSize().
 double QL_CommissionPerLot = 0;   // Commission per lot, both ways, as the panel's risk counts it. Set by CalculateRiskAndPositionSize().
-ulong QL_OpenedTickets[];         // Market positions opened by the current DoTrade() call, for QL_TrimAfterFill().
+ulong QL_OpenedTickets[];         // Market positions opened by the current DoTrade() call, for QL_AfterFill().
 double QL_SizingFillBuffer = 0;   // The room (in price) the current size leaves for the fill. 0 when off or for pending orders.
 double QL_FillBuffer = 0;         // QL_FillMoveBuffer()'s last result,
 int QL_FillBufferSide = 0;        // for buys (1) or sells (-1),
@@ -238,21 +239,19 @@ void QL_RecordOpenedPosition(const ulong order)
     QL_OpenedTickets[n] = order;
 }
 
-// The report after the fill. The size is worked out for the price just before the order is sent, but the broker fills it a moment
-// later. When the fill is worse, the distance to the SL - and so the risk - is bigger than planned. SizeForFillMoves leaves room for
-// that, so the risk at the fill should only rarely be above the risk you set. The Experts log gets the risk at the fill either way.
-// With TrimAfterFill on (off by default), a risk above the limit is cut back at once by closing the extra lots; the SL and TP stay.
+// After a market order fills, called by DoTrade() once the SL / TP are on. The size and the TP were worked out for the price just
+// before the order was sent, but the broker fills it a moment later, at a slightly different price:
+// 1. QL_ReportFillRisk(): the risk at the fill, in the Experts log - and cut back if TrimAfterFill is on.
+// 2. QL_FixedRRTPAfterFill(): in fixed R:R mode, the TP is moved to the fixed R:R measured from the fill.
 // Only for a single position on a hedging account:
 // in netting mode a position can hold earlier volume, and with multiple TPs (or a split over the broker's maximum) there are several.
-void QL_TrimAfterFill()
+void QL_AfterFill()
 {
     ulong ticket = 0;
     if (ArraySize(QL_OpenedTickets) == 1) ticket = QL_OpenedTickets[0];
     ArrayResize(QL_OpenedTickets, 0);
-    if ((ticket == 0) || (sets.TakeProfitsNumber > 1)) return; // With multiple TPs the risk is shared between several positions.
-    if ((sets.RiskFromPositionSize) || (sets.DoNotApplyStopLoss)) return; // You set the lots, not the risk - or there is no SL.
+    if ((ticket == 0) || (sets.TakeProfitsNumber > 1)) return;
     if (AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING) return;
-    if ((RiskMoney <= 0) || (QL_LossPerPricePerLot <= 0) || (LotStep <= 0)) return;
 
     bool found = false;
     for (int i = 0; i < 20; i++) // The position can take a moment to appear after the fill.
@@ -265,6 +264,18 @@ void QL_TrimAfterFill()
         Sleep(50);
     }
     if (!found) return;
+    QL_ReportFillRisk(ticket);
+    QL_FixedRRTPAfterFill(ticket);
+}
+
+// When the fill is worse, the distance to the SL - and so the risk - is bigger than planned. SizeForFillMoves leaves room for that,
+// so the risk at the fill should only rarely be above the risk you set. The Experts log gets the risk at the fill either way.
+// With TrimAfterFill on (off by default), a risk above the limit is cut back at once by closing the extra lots; the SL and TP stay.
+void QL_ReportFillRisk(const ulong ticket)
+{
+    if ((sets.RiskFromPositionSize) || (sets.DoNotApplyStopLoss)) return; // You set the lots, not the risk - or there is no SL.
+    if ((RiskMoney <= 0) || (QL_LossPerPricePerLot <= 0) || (LotStep <= 0)) return;
+    if (!PositionSelectByTicket(ticket)) return;
     double open = PositionGetDouble(POSITION_PRICE_OPEN);
     double sl = PositionGetDouble(POSITION_SL);
     double volume = PositionGetDouble(POSITION_VOLUME);
@@ -304,6 +315,22 @@ void QL_TrimAfterFill()
     }
     Print(info + " - " + TRANSLATION_QL_TRIMMED + " " + DoubleToString(close_volume, LotStep_digits) + " / " + DoubleToString(volume, LotStep_digits) + ", " +
           TRANSLATION_QL_RISK_NOW + " " + DoubleToString(risk_per_lot * kept, 2) + " " + currency + ".");
+}
+
+// Fixed R:R mode: the TP that went with the order was worked out for the price before the fill. This moves it to the fixed R:R
+// (sets.TPMultiplier) measured from the fill, the way the open trades' Set TP does (QuickLotPositions.mqh): the TP profit minus the
+// commission, over the SL loss plus the commission. The SL stays. Without asking, as it's part of placing the trade.
+void QL_FixedRRTPAfterFill(const ulong ticket)
+{
+    if ((!sets.TPLockedOnSL) || (sets.DoNotApplyTakeProfit) || (sets.TPMultiplier <= 0)) return;
+    double commission = CalculateCommission(); // Also refreshes CommissionReward.
+    QLPosition p;
+    if (!QL_ReadPosition(ticket, commission, CommissionReward, p)) return;
+    if (!QL_HasRisk(p)) return; // No SL before the entry: there is no R:R to keep.
+    double new_tp = 0;
+    if (!QL_TPForRR(p, sets.TPMultiplier, CommissionReward, new_tp)) return;
+    if (MathAbs(new_tp - p.tp) < QL_TickSize(p.symbol) / 2) return; // Already there.
+    QL_ApplyPositionTP(p, new_tp, CommissionReward, false);
 }
 
 // Remembers why an order send failed, for the alert at the end of DoTrade().

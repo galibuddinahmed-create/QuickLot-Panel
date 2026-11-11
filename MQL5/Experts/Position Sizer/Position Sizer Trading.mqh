@@ -751,7 +751,7 @@ void DoTrade()
         {
             Alert(TRANSLATION_MESSAGE_FAILED_TO_PLACE_SL_TP);
         }
-        QL_TrimAfterFill(); // QuickLot Panel: if the risk at the fill is above the risk set, close the extra lots (QuickLotTrading.mqh).
+        QL_AfterFill(); // QuickLot Panel: the risk at the fill (trimmed if TrimAfterFill), and the fixed R:R TP from the fill (QuickLotTrading.mqh).
     }    
         
     AlertOrderErrors(); // QuickLot Panel: rejected orders are shown in an alert, not just in the Experts log.
