@@ -6,7 +6,7 @@
 // Used by DoTrade(): warns before sending an order outside the symbol's trading session, sizes a market order from the price at the
 // moment it is confirmed, reports the risk at the fill (and trims it if TrimAfterFill is on), moves a fixed R:R TP to the R:R from the
 // fill, and reports broker rejections in an alert.
-// Used by CalculateRiskAndPositionSize(): the room a market order's size leaves for the fill (SizeForFillMoves).
+// Used by CalculateRiskAndPositionSize(): the room a market order's size leaves for the fill (FillMarginPercent).
 
 #ifndef TRANSLATION_QL_MARKET_CLOSED_NOW
 #define TRANSLATION_QL_MARKET_CLOSED_NOW "is outside its trading session right now, so the broker will most likely reject the order."
@@ -63,7 +63,7 @@
 #define TRANSLATION_QL_FILL_ROOM "The size leaves room for a fill up to"
 #endif
 #ifndef TRANSLATION_QL_FILL_ROOM_WHY
-#define TRANSLATION_QL_FILL_ROOM_WHY "worse than the price now (the largest half-second move of the last minute), so the risk here is a little below what you set"
+#define TRANSLATION_QL_FILL_ROOM_WHY "worse than the price now (FillMarginPercent of the largest half-second move of the last minute), so the risk here is a little below what you set"
 #endif
 
 #define QL_FILL_WINDOW_MSC 500     // The broker fills within about this long of the price the size is worked out for (130-430 ms in the logs).
@@ -114,12 +114,14 @@ double QL_FillMoveBuffer(const bool is_buy)
 }
 
 // The room for the fill that CalculateRiskAndPositionSize() adds to the SL distance when it works out the size: market orders only,
-// so that a fill a little worse than the price now still keeps the risk within what you set.
+// so that a fill a little worse than the price now still keeps the risk within what you set. FillMarginPercent of the largest move:
+// on 34 Fusion trades (16-20 Nov 2026) all of it (1.20) used 92.5% of the risk on average and one trade still went over; 26 of the 34
+// filled at the sized price. A quarter (the default since 1.22) would have used 97.8%, with 3 of the 34 slightly over (up to +6.7%).
 double QL_SizingBuffer()
 {
     QL_SizingFillBuffer = 0;
-    if ((!SizeForFillMoves) || (sets.EntryType != Instant) || (tStopLossLevel <= 0) || (tStopLossLevel == tEntryLevel)) return 0;
-    QL_SizingFillBuffer = QL_FillMoveBuffer(tStopLossLevel < tEntryLevel);
+    if ((FillMarginPercent <= 0) || (sets.EntryType != Instant) || (tStopLossLevel <= 0) || (tStopLossLevel == tEntryLevel)) return 0;
+    QL_SizingFillBuffer = QL_FillMoveBuffer(tStopLossLevel < tEntryLevel) * FillMarginPercent / 100.0;
     return QL_SizingFillBuffer;
 }
 
@@ -268,8 +270,8 @@ void QL_AfterFill()
     QL_FixedRRTPAfterFill(ticket);
 }
 
-// When the fill is worse, the distance to the SL - and so the risk - is bigger than planned. SizeForFillMoves leaves room for that,
-// so the risk at the fill should only rarely be above the risk you set. The Experts log gets the risk at the fill either way.
+// When the fill is worse, the distance to the SL - and so the risk - is bigger than planned. FillMarginPercent leaves some room for that,
+// so the risk at the fill is only now and then a little above the risk you set. The Experts log gets the risk at the fill either way.
 // With TrimAfterFill on (off by default), a risk above the limit is cut back at once by closing the extra lots; the SL and TP stay.
 void QL_ReportFillRisk(const ulong ticket)
 {
