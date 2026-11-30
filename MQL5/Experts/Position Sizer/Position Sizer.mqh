@@ -279,6 +279,7 @@ private:
     void OnClickBtnCmpSettings();
     void OnClickBtnCmpTP();
     void OnClickBtnCmpRiskMode();
+    bool ConfirmCashNotPercent(string text);
     void OnClickBtnCompactView();
     void OnEndEditCmpEntry();
     void OnEndEditCmpRisk();

@@ -99,6 +99,18 @@
 #ifndef TRANSLATION_COMPACT_TOOLTIP_RISK_CASH
 #define TRANSLATION_COMPACT_TOOLTIP_RISK_CASH "Risk tolerance, a cash amount in the account currency"
 #endif
+#ifndef TRANSLATION_QL_RISK_TINY_CASH
+#define TRANSLATION_QL_RISK_TINY_CASH "is a tiny part of your account"
+#endif
+#ifndef TRANSLATION_QL_RISK_MEANT_PERCENT
+#define TRANSLATION_QL_RISK_MEANT_PERCENT "Did you mean"
+#endif
+#ifndef TRANSLATION_QL_RISK_YES
+#define TRANSLATION_QL_RISK_YES "Yes: risk"
+#endif
+#ifndef TRANSLATION_QL_RISK_NO
+#define TRANSLATION_QL_RISK_NO "No: risk"
+#endif
 #ifndef TRANSLATION_COMPACT_TOOLTIP_RISK_MODE
 #define TRANSLATION_COMPACT_TOOLTIP_RISK_MODE "Switch between risking a % of the account and a cash amount. The risk stays the same. New charts in this MT5 start with the last risk you set."
 #endif
@@ -878,7 +890,9 @@ void CPositionSizeCalculator::OnClickBtnCmpRiskMode()
     if (HideMoneyAndPointsValues) return; // Money values are hidden on purpose.
     if (sets.UseMoneyInsteadOfPercentage)
     {
-        if (sets.Risk <= 0) return; // The account size isn't known yet.
+        // A cash amount below 0.01% of the account rounds to 0%. Refusing then left the panel stuck in cash mode
+        // (a mistyped 0.50 USD), so start from the Risk input (0.5%) instead.
+        if (sets.Risk < 0.01) sets.Risk = DefaultRisk;
         sets.UseMoneyInsteadOfPercentage = false;
     }
     else
@@ -890,6 +904,22 @@ void CPositionSizeCalculator::OnClickBtnCmpRiskMode()
     CalculateRiskAndPositionSize();
     DisplayValues();
     SaveRiskDefault();
+}
+
+// Returns true if a number typed into the cash risk box looks like a % (10 or less, and under 0.05% of the account as cash)
+// and the trader confirms they meant a %. Typing 0.5 there used to set a 0.50 USD risk and the minimum lot on every trade.
+bool CPositionSizeCalculator::ConfirmCashNotPercent(string text)
+{
+    if ((MQLInfoInteger(MQL_TESTER)) || (AccSize <= 0)) return false;
+    StringReplace(text, ",", ".");
+    double value = StringToDouble(text);
+    if ((value <= 0) || (value > 10) || (value / AccSize * 100 >= 0.05)) return false;
+    string amount = DoubleToString(value, 2);
+    string message = TRANSLATION_LABEL_RISK + " " + amount + " " + AccountCurrency + " " + TRANSLATION_QL_RISK_TINY_CASH + " (" + DoubleToString(value / AccSize * 100, 3) + "%).\n\n"
+                   + TRANSLATION_QL_RISK_MEANT_PERCENT + " " + amount + "%?\n\n"
+                   + TRANSLATION_QL_RISK_YES + " " + amount + "% (" + FormatDouble(DoubleToString(AccSize * value / 100, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency + ")\n"
+                   + TRANSLATION_QL_RISK_NO + " " + amount + " " + AccountCurrency;
+    return (MessageBox(message, PANEL_NAME, MB_YESNO | MB_ICONQUESTION) == IDYES);
 }
 
 // Adds a TP line when the compact view is loaded without one. Waits until the entry and stop-loss levels are available.
@@ -921,6 +951,13 @@ void CPositionSizeCalculator::OnEndEditCmpRisk()
     m_CmpEdtRisk.PropFlags(0); // Reset the 'being edited' flag.
     if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
     {
+        if (ConfirmCashNotPercent(m_CmpEdtRisk.Text())) // A % typed into the cash box: risk that % instead.
+        {
+            m_EdtRiskPIn.Text(m_CmpEdtRisk.Text());
+            OnEndEditEdtRiskPIn(); // Switches to % and saves it as this MT5's default.
+            DisplayCompactValues();
+            return;
+        }
         m_EdtRiskMIn.Text(m_CmpEdtRisk.Text());
         OnEndEditEdtRiskMIn();
     }
