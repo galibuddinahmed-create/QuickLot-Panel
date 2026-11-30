@@ -888,22 +888,35 @@ void CPositionSizeCalculator::OnClickBtnCmpTP()
 void CPositionSizeCalculator::OnClickBtnCmpRiskMode()
 {
     if (HideMoneyAndPointsValues) return; // Money values are hidden on purpose.
+    string how = "Risk % / cash button";
     if (sets.UseMoneyInsteadOfPercentage)
     {
         // A cash amount below 0.01% of the account rounds to 0%. Refusing then left the panel stuck in cash mode
         // (a mistyped 0.50 USD), so start from the Risk input (0.5%) instead.
-        if (sets.Risk < 0.01) sets.Risk = DefaultRisk;
+        if (sets.Risk < 0.01)
+        {
+            sets.Risk = DefaultRisk;
+            how += ", the cash amount was too small to convert, so it starts from the Risk input";
+        }
         sets.UseMoneyInsteadOfPercentage = false;
     }
     else
     {
-        if (sets.MoneyRisk <= 0) return; // The account size isn't known yet.
+        if (sets.MoneyRisk <= 0) // The account size isn't known yet.
+        {
+            Print(PANEL_NAME + ": Risk % / cash button ignored - the account size isn't known yet.");
+            return;
+        }
         sets.UseMoneyInsteadOfPercentage = true;
     }
+    // If the risk box was being typed in, MT5 may report the end of that edit after this click. Its text belongs to the old
+    // mode (0.50 meant 0.50%), so OnEndEditCmpRisk() ignores an edit that ends within a second of the switch.
+    if (m_CmpEdtRisk.PropFlags()) m_CmpRiskModeSwitchTime = GetTickCount64();
+    m_CmpEdtRisk.PropFlags(0); // Show the amount in the new mode.
     sets.RiskFromPositionSize = false;
     CalculateRiskAndPositionSize();
     DisplayValues();
-    SaveRiskDefault();
+    SaveRiskDefault(how);
 }
 
 // Returns true if a number typed into the cash risk box looks like a % (10 or less, and under 0.05% of the account as cash)
@@ -919,7 +932,11 @@ bool CPositionSizeCalculator::ConfirmCashNotPercent(string text)
                    + TRANSLATION_QL_RISK_MEANT_PERCENT + " " + amount + "%?\n\n"
                    + TRANSLATION_QL_RISK_YES + " " + amount + "% (" + FormatDouble(DoubleToString(AccSize * value / 100, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency + ")\n"
                    + TRANSLATION_QL_RISK_NO + " " + amount + " " + AccountCurrency;
-    return (MessageBox(message, PANEL_NAME, MB_YESNO | MB_ICONQUESTION) == IDYES);
+    bool percent = (MessageBox(message, PANEL_NAME, MB_YESNO | MB_ICONQUESTION) == IDYES);
+    string answer = "No, keep " + amount + " " + AccountCurrency;
+    if (percent) answer = "Yes, " + amount + "%";
+    Print(PANEL_NAME + ": " + amount + " was typed in the cash risk box - asked \"Did you mean " + amount + "%?\": " + answer + ".");
+    return percent;
 }
 
 // Adds a TP line when the compact view is loaded without one. Waits until the entry and stop-loss levels are available.
@@ -949,6 +966,14 @@ void CPositionSizeCalculator::OnEndEditCmpEntry()
 void CPositionSizeCalculator::OnEndEditCmpRisk()
 {
     m_CmpEdtRisk.PropFlags(0); // Reset the 'being edited' flag.
+    if ((m_CmpRiskModeSwitchTime > 0) && (GetTickCount64() - m_CmpRiskModeSwitchTime < 1000)) // Stale: see OnClickBtnCmpRiskMode().
+    {
+        m_CmpRiskModeSwitchTime = 0;
+        Print(PANEL_NAME + ": ignored \"" + m_CmpEdtRisk.Text() + "\" in the risk box - the Risk % / cash button was pressed while it was being typed in.");
+        DisplayCompactValues();
+        return;
+    }
+    m_CmpRiskModeSwitchTime = 0;
     if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
     {
         if (ConfirmCashNotPercent(m_CmpEdtRisk.Text())) // A % typed into the cash box: risk that % instead.

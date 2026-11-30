@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.23"
+#define VERSION "1.24"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 #define QL_FACTORY_TP_MULTIPLIER 1 // The TP_Multiplier input as shipped. Like the risk, any other value wins over the remembered fixed R:R.
@@ -314,6 +314,7 @@ int OnInit()
     }
 
     bool is_InitControlsValues_required = false;
+    QL_RiskSource = "this chart's own settings"; // For the Experts tab. The block below sets it for a chart without settings.
     // Normal attempt to load settings fails (attempted in not chart change case and in chart case with 'each pair own settings' case
     if ((((DeinitializationReason != REASON_CHARTCHANGE) || ((DeinitializationReason == REASON_CHARTCHANGE) && (OldSymbol != _Symbol) && (SymbolChange == SYMBOL_CHART_CHANGE_EACH_OWN))) && (!ExtDialog.LoadSettingsFromDisk())) 
     // OR chart change with hard_reset configured and with symbol change.
@@ -344,7 +345,11 @@ int OnInit()
         sets.MoneyRisk = DefaultMoneyRisk; // Risk tolerance in account currency
         if (DefaultMoneyRisk > 0) sets.UseMoneyInsteadOfPercentage = true;
         else sets.UseMoneyInsteadOfPercentage = false;
-        if ((DefaultRisk == QL_FACTORY_RISK) && (DefaultMoneyRisk == 0)) LoadRiskDefault(); // Start with this MT5's last risk, unless the inputs were changed on purpose.
+        // Start with this MT5's last risk, unless the inputs were changed on purpose.
+        if (DefaultMoneyRisk > 0) QL_RiskSource = "the MoneyRisk input";
+        else if (DefaultRisk != QL_FACTORY_RISK) QL_RiskSource = "the Risk input";
+        else if (LoadRiskDefault()) QL_RiskSource = "this MT5's remembered default";
+        else QL_RiskSource = "the Risk input, nothing remembered yet";
         if (DefaultPositionSize > 0)
         {
             sets.RiskFromPositionSize = true;
@@ -647,6 +652,8 @@ int OnInit()
 
     // Compact view: add a TP line on load if there is none. Done in RefreshValues() once the levels are known.
     if ((CompactAutoTP) && (DeinitializationReason != REASON_CHARTCHANGE)) CompactAutoTPPending = true;
+
+    QL_LogRisk("at the start, from " + QL_RiskSource); // Experts tab: the risk this chart starts with (only if it changed).
 
     return INIT_SUCCEEDED;
 }

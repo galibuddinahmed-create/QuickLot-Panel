@@ -50,6 +50,7 @@ private:
     CButton          m_CmpBtnPosTP[QL_POSITION_ROWS];
     ulong            m_CmpPosTicket[QL_POSITION_ROWS];
     int              m_CmpPosCount; // Rows in use.
+    ulong            m_CmpRiskModeSwitchTime; // GetTickCount64() of the last % / cash switch: a risk box edit that ends right after it is stale.
     double           m_PosLineCommission, m_PosLineCommissionReward; // For the TP line labels while a line is dragged.
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
@@ -470,6 +471,7 @@ void CPositionSizeCalculator::InitVariables()
     m_CmpIsDark = false;
     CompactPanelWidth = 0;
     m_CmpPosCount = 0;
+    m_CmpRiskModeSwitchTime = 0;
     ArrayInitialize(m_CmpPosTicket, 0);
     m_PosLineCommission = 0;
     m_PosLineCommissionReward = 0;
@@ -3657,7 +3659,7 @@ void CPositionSizeCalculator::OnClickBtnQuickRisk1()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
-    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
+    SaveRiskDefault("quick risk button 1"); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnClickBtnQuickRisk2()
@@ -3670,7 +3672,7 @@ void CPositionSizeCalculator::OnClickBtnQuickRisk2()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
-    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
+    SaveRiskDefault("quick risk button 2"); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 // Entry "+" button pressed.
@@ -4904,7 +4906,7 @@ void CPositionSizeCalculator::OnEndEditEdtRiskPIn()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
-    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
+    SaveRiskDefault("typed \"" + text + "\" in the Risk % box"); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnEndEditEdtRiskMIn()
@@ -4929,7 +4931,7 @@ void CPositionSizeCalculator::OnEndEditEdtRiskMIn()
         CalculateRiskAndPositionSize();
         DisplayValues();
     }
-    SaveRiskDefault(); // QuickLot: new charts in this MT5 start with this risk.
+    SaveRiskDefault("typed \"" + text + "\" in the cash risk box"); // QuickLot: new charts in this MT5 start with this risk.
 }
 
 void CPositionSizeCalculator::OnEndEditEdtPosSize()
