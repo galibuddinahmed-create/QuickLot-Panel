@@ -39,6 +39,7 @@ private:
     string           RadiogroupOnFile, RadiogroupOffFile;
 
     // Compact view (see CompactView.mqh).
+    CPanel           m_CmpAccentBar, m_CmpHeroCard, m_CmpHeroAccent, m_CmpDivMeta, m_CmpSpreadCard, m_CmpPosCard;
     CButton          m_CmpBtnBuy, m_CmpBtnSell, m_CmpBtnLines, m_CmpBtnOrderType, m_CmpBtnSettings, m_CmpBtnTP, m_CmpBtnRiskMode, m_BtnCompactView;
     CEdit            m_CmpEdtEntry, m_CmpEdtRisk, m_CmpEdtSL, m_CmpEdtTP, m_CmpEdtComment, m_CmpEdtCommission;
     CLabel           m_CmpLblEntry, m_CmpLblEntryInfo, m_CmpLblRiskInfo, m_CmpLblSL, m_CmpLblSLInfo, m_CmpLblTPInfo, m_CmpLblLots, m_CmpLblLotsValue, m_CmpLblRR, m_CmpLblComment, m_CmpLblSpread, m_CmpLblSpreadCaption;
@@ -180,6 +181,7 @@ private:
     virtual bool     CheckBoxCreate   (CList* list, CCheckBox& Chk, int X1, int Y1, int X2, int Y2, string Name, string Text, string Tooltip = "\n");
     virtual bool     EditCreate       (CList* list, CEdit&     Edt, int X1, int Y1, int X2, int Y2, string Name, string Text, string Tooltip = "\n");
     virtual bool     LabelCreate      (CList* list, CLabel&    Lbl, int X1, int Y1, int X2, int Y2, string Name, string Text, string Tooltip = "\n");
+    virtual bool     PanelCreate      (CList* list, CPanel&    Pnl, int X1, int Y1, int X2, int Y2, string Name, string Tooltip = "\n");
     bool             RadioGroupCreate (CList* list, CHorizontalRadioGroup& Rgp, int X1, int Y1, int X2, int Y2, string Name, const string &Text[], const long &Widths[], string Tooltip = "\n");
     void             SeekAndDestroyDuplicatePanels();
     int              KeyBasedMultiplier();
@@ -562,6 +564,27 @@ bool CPositionSizeCalculator::LabelCreate(CList *list, CLabel &Lbl, int X1, int 
         CStringForList *obj = new CStringForList;
         obj.Name = Name;
         obj.Obj = GetPointer(Lbl);
+        list.Add(obj);
+    }
+    return true;
+}
+
+//+-------+
+//| Panel |
+//+-------+
+bool CPositionSizeCalculator::PanelCreate(CList *list, CPanel &Pnl, int X1, int Y1, int X2, int Y2, string Name, string Tooltip = "\n")
+{
+    if (!Pnl.Create(m_chart_id, m_name + Name, m_subwin, X1, Y1, X2, Y2)) return false;
+    if (!Add(Pnl))                                                        return false;
+    Pnl.BorderType(BORDER_FLAT);
+    ObjectSetString(ChartID(), m_name + Name, OBJPROP_TOOLTIP, Tooltip);
+    ObjectSetInteger(ChartID(), m_name + Name, OBJPROP_SELECTABLE, false);
+    ObjectSetInteger(ChartID(), m_name + Name, OBJPROP_ZORDER, 0);
+    if (list != NULL)
+    {
+        CStringForList *obj = new CStringForList;
+        obj.Name = Name;
+        obj.Obj = GetPointer(Pnl);
         list.Add(obj);
     }
     return true;

@@ -165,36 +165,48 @@ void GetCompactPalette(const bool dark, CompactPalette &p)
 {
     if (dark)
     {
-        p.chrome_bg = C'24,26,31';
-        p.caption_text = C'209,213,219';
-        p.client_bg = C'31,34,40';
-        p.client_border = C'55,60,70';
-        p.edit_bg = C'42,46,54';
-        p.edit_border = C'64,70,82';
-        p.text = C'229,231,235';
-        p.muted = C'148,155,168';
-        p.button_bg = C'48,53,62';
-        p.button_border = C'64,70,82';
-        p.button_text = C'229,231,235';
+        p.chrome_bg = C'15,17,24';
+        p.caption_text = C'218,222,234';
+        p.client_bg = C'19,22,30';
+        p.client_border = C'46,52,68';
+        p.card_bg = C'26,30,41';
+        p.card_border = C'48,55,74';
+        p.divider = C'36,41,56';
+        p.edit_bg = C'13,16,23';
+        p.edit_border = C'46,53,72';
+        p.text = C'234,237,245';
+        p.muted = C'136,144,164';
+        p.button_bg = C'33,38,52';
+        p.button_border = C'54,62,82';
+        p.button_text = C'216,222,235';
+        p.accent = C'86,156,255';
+        p.buy = C'30,174,108';
+        p.sell = C'226,68,68';
+        p.amber = C'245,166,35';
         p.warning = C'248,113,113';
     }
     else
     {
-        p.chrome_bg = C'243,244,246';
-        p.caption_text = C'55,65,81';
-        p.client_bg = C'255,255,255';
-        p.client_border = C'209,213,219';
-        p.edit_bg = C'249,250,251';
-        p.edit_border = C'209,213,219';
-        p.text = C'17,24,39';
-        p.muted = C'107,114,128';
-        p.button_bg = C'229,231,235';
-        p.button_border = C'209,213,219';
-        p.button_text = C'31,41,55';
+        p.chrome_bg = C'235,239,246';
+        p.caption_text = C'30,41,59';
+        p.client_bg = C'246,248,252';
+        p.client_border = C'202,211,224';
+        p.card_bg = C'255,255,255';
+        p.card_border = C'208,216,228';
+        p.divider = C'222,228,238';
+        p.edit_bg = C'255,255,255';
+        p.edit_border = C'196,206,220';
+        p.text = C'15,23,42';
+        p.muted = C'100,116,139';
+        p.button_bg = C'234,239,246';
+        p.button_border = C'200,210,224';
+        p.button_text = C'30,41,59';
+        p.accent = C'37,99,235';
+        p.buy = C'22,163,74';
+        p.sell = C'220,38,38';
+        p.amber = C'180,83,9';
         p.warning = C'220,38,38';
     }
-    p.buy = C'22,163,74';
-    p.sell = C'220,38,38';
 }
 
 // Mixes two colors: share = 0 returns a, share = 1 returns b.
@@ -221,6 +233,12 @@ void CompactStyleButton(CButton &btn, const color bg, const color border, const 
     btn.Color(text);
 }
 
+void CompactStylePanel(CPanel &pnl, const color bg, const color border)
+{
+    pnl.ColorBackground(bg);
+    pnl.ColorBorder(border);
+}
+
 // Sets the label's text and color. The tooltip repeats the text (it can be cut off by the narrow column) unless a separate one is given.
 void CompactSetInfo(CLabel &lbl, const string text, const color clr, const string tooltip = "")
 {
@@ -232,17 +250,37 @@ void CompactSetInfo(CLabel &lbl, const string text, const color clr, const strin
 
 bool CPositionSizeCalculator::CreateCompactObjects()
 {
-    CompactPanelWidth = CMP_S(232);
+    CompactPanelWidth = CMP_S(238);
     int client_width = CompactPanelWidth - 8; // Standard library's dialog border and client area offsets (not DPI-scaled).
-    int pad = CMP_S(6), row_height = CMP_S(18), gap = CMP_S(3), button_height = CMP_S(24);
-    int label_width = CMP_S(46), edit_width = CMP_S(86);
-    int commission_edit_width = CMP_S(54); // The rest of the edit column shows the commission's unit.
-    int edit_x = pad + label_width + CMP_S(2);
+    int pad = CMP_S(7), row_height = CMP_S(18), gap = CMP_S(3), button_height = CMP_S(26), hero_height = CMP_S(24), util_height = CMP_S(19);
+    int label_width = CMP_S(48), edit_width = CMP_S(82);
+    int commission_edit_width = CMP_S(52); // The rest of the edit column shows the commission's unit.
+    int edit_x = pad + label_width + CMP_S(4);
     int info_x = edit_x + edit_width + CMP_S(6);
     int right = client_width - pad;
-    int spread_width = CMP_S(36); // Between the BUY and SELL buttons, like in MetaTrader's one-click trading panel.
-    int half = (right - pad - spread_width) / 2;
-    int spread_center = pad + half + spread_width / 2;
+    int spread_width = CMP_S(40), action_gap = CMP_S(4); // Centered pill between BUY and SELL.
+    int half = (right - pad - spread_width - 2 * action_gap) / 2;
+    int spread_left = pad + half + action_gap;
+    int spread_right = right - half - action_gap;
+    int spread_center = (spread_left + spread_right) / 2;
+    int gear_w = CMP_S(28), util_gap = CMP_S(4);
+    int util_rem = right - pad - gear_w - 2 * util_gap;
+    int lines_w = util_rem / 2;
+    int pos_pad = CMP_S(5);
+    int pos_left = pad + pos_pad;
+    int pos_right = right - pos_pad;
+    int pos_btn_w = CMP_S(44), pos_edit_w = CMP_S(32);
+    int pos_btn_x = pos_right - pos_btn_w;
+    int pos_edit_x = pos_btn_x - CMP_S(3) - pos_edit_w;
+    int pos_rr_x = pos_left + CMP_S(50);
+
+    // Decorative cards & dividers are created first so they stay behind labels, edits and buttons.
+    if (!PanelCreate(CompactTabList, m_CmpAccentBar, 0, 0, client_width, CMP_S(2), "m_CmpAccentBar"))                                 return false;
+    if (!PanelCreate(CompactTabList, m_CmpHeroCard, pad, pad, right, pad + hero_height, "m_CmpHeroCard"))                             return false;
+    if (!PanelCreate(CompactTabList, m_CmpHeroAccent, pad + 1, pad + 1, pad + 1 + CMP_S(3), pad + hero_height - 1, "m_CmpHeroAccent")) return false;
+    if (!PanelCreate(CompactTabList, m_CmpDivMeta, pad, pad, right, pad + 1, "m_CmpDivMeta"))                                         return false;
+    if (!PanelCreate(CompactTabList, m_CmpSpreadCard, spread_left, pad, spread_right, pad + button_height, "m_CmpSpreadCard", TRANSLATION_COMPACT_TOOLTIP_SPREAD)) return false;
+    if (!PanelCreate(CompactTabList, m_CmpPosCard, pad, pad, right, pad + row_height, "m_CmpPosCard"))                                return false;
 
     // Initial positions. LayoutCompact() rearranges the rows depending on the order type.
     int y = pad;
@@ -262,10 +300,10 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!EditCreate(CompactTabList, m_CmpEdtTP, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpEdtTP", "", TRANSLATION_COMPACT_TOOLTIP_TP))                                                return false;
     if (!LabelCreate(CompactTabList, m_CmpLblTPInfo, info_x, y, right, y + row_height, "m_CmpLblTPInfo", ""))                                                                                    return false;
     y += row_height + gap;
-    if (!LabelCreate(CompactTabList, m_CmpLblLots, pad, y, pad + label_width, y + row_height, "m_CmpLblLots", TRANSLATION_COMPACT_LABEL_LOTS))                                                     return false;
-    if (!LabelCreate(CompactTabList, m_CmpLblLotsValue, edit_x, y, edit_x + edit_width, y + row_height, "m_CmpLblLotsValue", ""))                                                                return false;
-    if (!LabelCreate(CompactTabList, m_CmpLblRR, info_x, y, right, y + row_height, "m_CmpLblRR", ""))                                                                                            return false;
-    y += row_height + gap;
+    if (!LabelCreate(CompactTabList, m_CmpLblLots, pad + CMP_S(8), y, pad + label_width, y + hero_height, "m_CmpLblLots", TRANSLATION_COMPACT_LABEL_LOTS))                                       return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblLotsValue, edit_x, y, edit_x + edit_width, y + hero_height, "m_CmpLblLotsValue", ""))                                                                return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblRR, info_x, y, right - CMP_S(4), y + hero_height, "m_CmpLblRR", ""))                                                                                return false;
+    y += hero_height + gap;
     if (!LabelCreate(CompactTabList, m_CmpLblCommission, pad, y, pad + label_width, y + row_height, "m_CmpLblCommission", TRANSLATION_COMPACT_LABEL_COMMISSION, TRANSLATION_COMPACT_TOOLTIP_COMMISSION)) return false;
     if (!EditCreate(CompactTabList, m_CmpEdtCommission, edit_x, y, edit_x + commission_edit_width, y + row_height, "m_CmpEdtCommission", "", TRANSLATION_COMPACT_TOOLTIP_COMMISSION))          return false;
     if (!LabelCreate(CompactTabList, m_CmpLblCommissionUnit, edit_x + commission_edit_width + CMP_S(3), y, edit_x + edit_width, y + row_height, "m_CmpLblCommissionUnit", ""))                 return false;
@@ -279,23 +317,22 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     if (!LabelCreate(CompactTabList, m_CmpLblSpreadCaption, spread_center, y, spread_center + 1, y + button_height / 2, "m_CmpLblSpreadCaption", TRANSLATION_COMPACT_LABEL_SPREAD, TRANSLATION_COMPACT_TOOLTIP_SPREAD)) return false;
     if (!LabelCreate(CompactTabList, m_CmpLblSpread, spread_center, y, spread_center + 1, y + button_height, "m_CmpLblSpread", "", TRANSLATION_COMPACT_TOOLTIP_SPREAD))                       return false;
     y += button_height + gap;
-    if (!ButtonCreate(CompactTabList, m_CmpBtnLines, pad, y, pad + CMP_S(72), y + row_height, "m_CmpBtnLines", TRANSLATION_BUTTON_HIDE_LINES))                                                      return false;
-    if (!ButtonCreate(CompactTabList, m_CmpBtnOrderType, pad + CMP_S(76), y, pad + CMP_S(146), y + row_height, "m_CmpBtnOrderType", TRANSLATION_BUTTON_ORDER_TYPE_INSTANT, TRANSLATION_COMPACT_TOOLTIP_ORDER_TYPE)) return false;
-    if (!ButtonCreate(CompactTabList, m_CmpBtnSettings, right - CMP_S(28), y, right, y + row_height, "m_CmpBtnSettings", TRANSLATION_COMPACT_BUTTON_SETTINGS, TRANSLATION_COMPACT_TOOLTIP_SETTINGS)) return false;
-    y += row_height + gap;
+    if (!ButtonCreate(CompactTabList, m_CmpBtnLines, pad, y, pad + lines_w, y + util_height, "m_CmpBtnLines", TRANSLATION_BUTTON_HIDE_LINES))                                                      return false;
+    if (!ButtonCreate(CompactTabList, m_CmpBtnOrderType, pad + lines_w + util_gap, y, right - gear_w - util_gap, y + util_height, "m_CmpBtnOrderType", TRANSLATION_BUTTON_ORDER_TYPE_INSTANT, TRANSLATION_COMPACT_TOOLTIP_ORDER_TYPE)) return false;
+    if (!ButtonCreate(CompactTabList, m_CmpBtnSettings, right - gear_w, y, right, y + util_height, "m_CmpBtnSettings", TRANSLATION_COMPACT_BUTTON_SETTINGS, TRANSLATION_COMPACT_TOOLTIP_SETTINGS)) return false;
+    y += util_height + gap;
 
     // Open trades of the symbol: shown only while there are any (see QuickLotPositions.mqh).
-    int pos_edit_width = CMP_S(30);
-    if (!LabelCreate(CompactTabList, m_CmpLblPosCaption, pad, y, edit_x + edit_width, y + row_height, "m_CmpLblPosCaption", TRANSLATION_QL_POSITIONS_CAPTION, TRANSLATION_QL_TOOLTIP_POSITIONS)) return false;
-    if (!LabelCreate(CompactTabList, m_CmpLblPosTarget, info_x, y, right, y + row_height, "m_CmpLblPosTarget", TRANSLATION_QL_POSITIONS_TARGET, TRANSLATION_QL_TOOLTIP_POSITION_TARGET))     return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblPosCaption, pos_left, y, pos_edit_x - CMP_S(4), y + row_height, "m_CmpLblPosCaption", TRANSLATION_QL_POSITIONS_CAPTION, TRANSLATION_QL_TOOLTIP_POSITIONS)) return false;
+    if (!LabelCreate(CompactTabList, m_CmpLblPosTarget, pos_edit_x, y, pos_right, y + row_height, "m_CmpLblPosTarget", TRANSLATION_QL_POSITIONS_TARGET, TRANSLATION_QL_TOOLTIP_POSITION_TARGET))     return false;
     for (int i = 0; i < QL_POSITION_ROWS; i++)
     {
         y += row_height + gap;
         string n = IntegerToString(i);
-        if (!LabelCreate(CompactTabList, m_CmpLblPos[i], pad, y, pad + label_width, y + row_height, "m_CmpLblPos" + n, ""))                                                                  return false;
-        if (!LabelCreate(CompactTabList, m_CmpLblPosRR[i], edit_x, y, edit_x + edit_width, y + row_height, "m_CmpLblPosRR" + n, ""))                                                     return false;
-        if (!EditCreate(CompactTabList, m_CmpEdtPosRR[i], info_x, y, info_x + pos_edit_width, y + row_height, "m_CmpEdtPosRR" + n, "", TRANSLATION_QL_TOOLTIP_POSITION_TARGET))      return false;
-        if (!ButtonCreate(CompactTabList, m_CmpBtnPosTP[i], info_x + pos_edit_width + CMP_S(3), y, right, y + row_height, "m_CmpBtnPosTP" + n, TRANSLATION_QL_BUTTON_SET_TP, TRANSLATION_QL_TOOLTIP_SET_TP)) return false;
+        if (!LabelCreate(CompactTabList, m_CmpLblPos[i], pos_left, y, pos_rr_x - CMP_S(2), y + row_height, "m_CmpLblPos" + n, ""))                                                                  return false;
+        if (!LabelCreate(CompactTabList, m_CmpLblPosRR[i], pos_rr_x, y, pos_edit_x - CMP_S(3), y + row_height, "m_CmpLblPosRR" + n, ""))                                                            return false;
+        if (!EditCreate(CompactTabList, m_CmpEdtPosRR[i], pos_edit_x, y, pos_edit_x + pos_edit_w, y + row_height, "m_CmpEdtPosRR" + n, "", TRANSLATION_QL_TOOLTIP_POSITION_TARGET))                return false;
+        if (!ButtonCreate(CompactTabList, m_CmpBtnPosTP[i], pos_btn_x, y, pos_right, y + row_height, "m_CmpBtnPosTP" + n, TRANSLATION_QL_BUTTON_SET_TP, TRANSLATION_QL_TOOLTIP_SET_TP))          return false;
     }
 
     // The way back from the full view. Sits on the full view's bottom row next to the URL label - MoveAndResize() keeps it there.
@@ -308,8 +345,12 @@ bool CPositionSizeCalculator::CreateCompactObjects()
         wnd.Font(COMPACT_FONT);
         wnd.FontSize(COMPACT_FONT_SIZE);
     }
+    m_CmpBtnRiskMode.Font(COMPACT_FONT_BOLD);
+    m_CmpBtnTP.Font(COMPACT_FONT_BOLD);
+    m_CmpLblLots.Font(COMPACT_FONT_BOLD);
     m_CmpLblLotsValue.Font(COMPACT_FONT_BOLD);
     m_CmpLblLotsValue.FontSize(10);
+    m_CmpLblRR.Font(COMPACT_FONT_BOLD);
     m_CmpBtnBuy.Font(COMPACT_FONT_BOLD);
     m_CmpBtnBuy.FontSize(9);
     m_CmpBtnSell.Font(COMPACT_FONT_BOLD);
@@ -334,6 +375,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
         m_CmpLblPos[i].Font(COMPACT_FONT_BOLD);
     }
     m_CmpLblPosCaption.Font(COMPACT_FONT_BOLD);
+    m_CmpLblPosCaption.FontSize(7);
     m_CmpLblPosTarget.FontSize(7);
 
     return true;
@@ -389,9 +431,10 @@ void CPositionSizeCalculator::HideCompact()
 // Arranges the rows of the compact view and returns the panel height needed to fit them.
 int CPositionSizeCalculator::LayoutCompact()
 {
-    int pad = CMP_S(6), row_height = CMP_S(18), gap = CMP_S(3), button_height = CMP_S(24);
+    int pad = CMP_S(7), row_height = CMP_S(18), gap = CMP_S(3), button_height = CMP_S(26), hero_height = CMP_S(24), util_height = CMP_S(19);
     int label_offset = CMP_S(3); // Aligns label text with the text inside the edits.
-    int y = ClientAreaTop() + pad;
+    m_CmpAccentBar.Move(m_CmpAccentBar.Left(), ClientAreaTop());
+    int y = ClientAreaTop() + CMP_S(2) + pad;
 
     if (sets.EntryType != Instant)
     {
@@ -411,11 +454,19 @@ int CPositionSizeCalculator::LayoutCompact()
     m_CmpBtnTP.Move(m_CmpBtnTP.Left(), y);
     m_CmpEdtTP.Move(m_CmpEdtTP.Left(), y);
     m_CmpLblTPInfo.Move(m_CmpLblTPInfo.Left(), y + label_offset);
-    y += row_height + gap;
-    m_CmpLblLots.Move(m_CmpLblLots.Left(), y + label_offset);
-    m_CmpLblLotsValue.Move(m_CmpLblLotsValue.Left(), y + CMP_S(1)); // Larger font.
-    m_CmpLblRR.Move(m_CmpLblRR.Left(), y + label_offset);
-    y += row_height + gap;
+    y += row_height + gap + CMP_S(2);
+
+    // Hero readout card (Lots & R:R) with left direction stripe.
+    m_CmpHeroCard.Move(m_CmpHeroCard.Left(), y);
+    m_CmpHeroAccent.Move(m_CmpHeroAccent.Left(), y + 1);
+    m_CmpLblLots.Move(m_CmpLblLots.Left(), y + CMP_S(5));
+    m_CmpLblLotsValue.Move(m_CmpLblLotsValue.Left(), y + CMP_S(4));
+    m_CmpLblRR.Move(m_CmpLblRR.Left(), y + CMP_S(5));
+    y += hero_height + CMP_S(4);
+
+    m_CmpDivMeta.Move(m_CmpDivMeta.Left(), y);
+    y += 1 + CMP_S(4);
+
     m_CmpLblCommission.Move(m_CmpLblCommission.Left(), y + label_offset);
     m_CmpEdtCommission.Move(m_CmpEdtCommission.Left(), y);
     m_CmpLblCommissionUnit.Move(m_CmpLblCommissionUnit.Left(), y + label_offset);
@@ -423,16 +474,19 @@ int CPositionSizeCalculator::LayoutCompact()
     y += row_height + gap;
     m_CmpLblComment.Move(m_CmpLblComment.Left(), y + label_offset);
     m_CmpEdtComment.Move(m_CmpEdtComment.Left(), y);
-    y += row_height + gap + CMP_S(2);
+    y += row_height + gap + CMP_S(3);
+
     m_CmpBtnBuy.Move(m_CmpBtnBuy.Left(), y);
     m_CmpBtnSell.Move(m_CmpBtnSell.Left(), y);
-    m_CmpLblSpreadCaption.Move(m_CmpLblSpreadCaption.Left(), y + CMP_S(1));
-    m_CmpLblSpread.Move(m_CmpLblSpread.Left(), y + CMP_S(10));
-    y += button_height + gap + CMP_S(2);
+    m_CmpSpreadCard.Move(m_CmpSpreadCard.Left(), y);
+    m_CmpLblSpreadCaption.Move(m_CmpLblSpreadCaption.Left(), y + CMP_S(2));
+    m_CmpLblSpread.Move(m_CmpLblSpread.Left(), y + CMP_S(11));
+    y += button_height + gap + CMP_S(1);
+
     m_CmpBtnLines.Move(m_CmpBtnLines.Left(), y);
     m_CmpBtnOrderType.Move(m_CmpBtnOrderType.Left(), y);
     m_CmpBtnSettings.Move(m_CmpBtnSettings.Left(), y);
-    y += row_height;
+    y += util_height;
     y = LayoutCompactPositions(y);
     y += pad;
 
@@ -476,14 +530,18 @@ void CPositionSizeCalculator::DisplayCompactValues()
 
     //=== Risk
     // A % of the account or a cash amount. The info shows the other unit, from the real position size.
-    if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
+    bool cash_risk = ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues));
+    if (cash_risk)
     {
         m_CmpBtnRiskMode.Text(TRANSLATION_LABEL_RISK + " " + AccountCurrency);
         if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskMIn.Text());
         ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK_CASH);
         string risk_percent = "0";
         if (AccSize != 0) risk_percent = FormatDouble(DoubleToString(Round(OutputRiskMoney / AccSize * 100, 2), 2));
-        CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.muted, QL_FillBufferNote());
+        CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.amber, QL_FillBufferNote());
+        color cash_bg = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_bg, m_CmpIsDark ? 0.80 : 0.86);
+        color cash_bd = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_border, 0.35);
+        CompactStyleButton(m_CmpBtnRiskMode, cash_bg, cash_bd, m_CmpPalette.amber);
     }
     else
     {
@@ -491,6 +549,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
         if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskPIn.Text());
         ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK);
         CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted, QL_FillBufferNote());
+        CompactStyleButton(m_CmpBtnRiskMode, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
 
     // With spread adjustment on, the lines stay where the trader put them, while the order, the lot size, and the R:R use
@@ -522,6 +581,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
         ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF);
         ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT);
         if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
+        color rr_bg = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_bg, m_CmpIsDark ? 0.78 : 0.86);
+        color rr_bd = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_border, 0.30);
+        CompactStyleButton(m_CmpBtnTP, rr_bg, rr_bd, m_CmpPalette.accent);
     }
     else
     {
@@ -529,6 +591,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
         ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON);
         ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_TP);
         if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(m_EdtTP.Text());
+        CompactStyleButton(m_CmpBtnTP, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
     if (WarningTP != "") CompactSetInfo(m_CmpLblTPInfo, WarningTP, m_CmpPalette.warning);
     else if (sets.TakeProfitLevel == 0) CompactSetInfo(m_CmpLblTPInfo, "\x2014", m_CmpPalette.muted);
@@ -572,7 +635,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
     }
     if ((sets.TakeProfitLevel == 0) || (OutputRR == "")) CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " \x2014", m_CmpPalette.muted);
     else if ((OutputRR == TRANSLATION_LABEL_WARNING_INVALID_TP) || (OutputRR == TRANSLATION_LABEL_WARNING_TOO_CLOSE)) CompactSetInfo(m_CmpLblRR, OutputRR, m_CmpPalette.warning);
-    else CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " " + OutputRR, m_CmpPalette.muted);
+    else CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " " + OutputRR, m_CmpPalette.accent);
 
     //=== Commission: the broker's (read-only), or typed in when the broker sends none (see QuickLotCommission.mqh)
     if (m_CmpEdtCommission.ReadOnly() != CommissionFromBroker)
@@ -585,7 +648,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
     m_CmpLblCommissionUnit.Text(m_BtnCommissionType.Text());
     color status_color = m_CmpPalette.muted;
     if (CommissionFromBroker) status_color = m_CmpPalette.buy;
-    else if (AutoCommission) status_color = (m_CmpIsDark ? C'251,191,36' : C'180,83,9'); // Amber: the panel relies on the typed commission.
+    else if (AutoCommission) status_color = m_CmpPalette.amber; // Amber: the panel relies on the typed commission.
     CompactSetInfo(m_CmpLblCommissionInfo, CommissionStatusText(), status_color);
     ObjectSetString(ChartID(), m_name + "m_CmpLblCommissionInfo", OBJPROP_TOOLTIP, CommissionStatusTooltip());
     ObjectSetString(ChartID(), m_name + "m_CmpEdtCommission", OBJPROP_TOOLTIP, CommissionStatusTooltip());
@@ -599,18 +662,57 @@ void CPositionSizeCalculator::DisplayCompactValues()
     //=== Current spread, in points
     m_CmpLblSpread.Text(IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD)));
 
-    //=== Buttons
-    // The side of the current setup is in full color; the other side is muted.
-    color buy_bg = m_CmpPalette.buy, sell_bg = m_CmpPalette.sell;
-    if (sets.TradeDirection == Long) sell_bg = CompactBlend(m_CmpPalette.sell, m_CmpPalette.client_bg, 0.55);
-    else buy_bg = CompactBlend(m_CmpPalette.buy, m_CmpPalette.client_bg, 0.55);
-    CompactStyleButton(m_CmpBtnBuy, buy_bg, buy_bg, clrWhite);
-    CompactStyleButton(m_CmpBtnSell, sell_bg, sell_bg, clrWhite);
-    if (sets.ShowLines) m_CmpBtnLines.Text(TRANSLATION_BUTTON_HIDE_LINES);
-    else m_CmpBtnLines.Text(TRANSLATION_BUTTON_SHOW_LINES);
-    if (sets.EntryType == Instant) m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_INSTANT);
-    else if (sets.EntryType == Pending) m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_PENDING);
-    else m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_STOPLIMIT);
+    //=== Direction accents and buttons
+    color dir_accent = (sets.TradeDirection == Long ? m_CmpPalette.buy : m_CmpPalette.sell);
+    CompactStylePanel(m_CmpAccentBar, dir_accent, dir_accent);
+    CompactStylePanel(m_CmpHeroAccent, dir_accent, dir_accent);
+
+    // Active direction gets full vibrant fill; the other side stays readable with a subtle tinted frame.
+    if (sets.TradeDirection == Long)
+    {
+        color buy_bd = CompactBlend(m_CmpPalette.buy, clrWhite, m_CmpIsDark ? 0.16 : 0.0);
+        CompactStyleButton(m_CmpBtnBuy, m_CmpPalette.buy, buy_bd, clrWhite);
+        color sell_bg = CompactBlend(m_CmpPalette.sell, m_CmpPalette.client_bg, m_CmpIsDark ? 0.82 : 0.88);
+        color sell_bd = CompactBlend(m_CmpPalette.sell, m_CmpPalette.card_border, 0.45);
+        color sell_tx = CompactBlend(m_CmpPalette.sell, m_CmpPalette.text, m_CmpIsDark ? 0.25 : 0.10);
+        CompactStyleButton(m_CmpBtnSell, sell_bg, sell_bd, sell_tx);
+    }
+    else
+    {
+        color sell_bd = CompactBlend(m_CmpPalette.sell, clrWhite, m_CmpIsDark ? 0.16 : 0.0);
+        CompactStyleButton(m_CmpBtnSell, m_CmpPalette.sell, sell_bd, clrWhite);
+        color buy_bg = CompactBlend(m_CmpPalette.buy, m_CmpPalette.client_bg, m_CmpIsDark ? 0.82 : 0.88);
+        color buy_bd = CompactBlend(m_CmpPalette.buy, m_CmpPalette.card_border, 0.45);
+        color buy_tx = CompactBlend(m_CmpPalette.buy, m_CmpPalette.text, m_CmpIsDark ? 0.25 : 0.10);
+        CompactStyleButton(m_CmpBtnBuy, buy_bg, buy_bd, buy_tx);
+    }
+
+    if (sets.ShowLines)
+    {
+        m_CmpBtnLines.Text(TRANSLATION_BUTTON_HIDE_LINES);
+        CompactStyleButton(m_CmpBtnLines, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
+    }
+    else
+    {
+        m_CmpBtnLines.Text(TRANSLATION_BUTTON_SHOW_LINES);
+        color hide_bg = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_bg, m_CmpIsDark ? 0.82 : 0.88);
+        color hide_bd = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_border, 0.35);
+        CompactStyleButton(m_CmpBtnLines, hide_bg, hide_bd, m_CmpPalette.amber);
+    }
+
+    if (sets.EntryType == Instant)
+    {
+        m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_INSTANT);
+        CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
+    }
+    else
+    {
+        if (sets.EntryType == Pending) m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_PENDING);
+        else m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_STOPLIMIT);
+        color pend_bg = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_bg, m_CmpIsDark ? 0.80 : 0.88);
+        color pend_bd = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_border, 0.35);
+        CompactStyleButton(m_CmpBtnOrderType, pend_bg, pend_bd, m_CmpPalette.accent);
+    }
 }
 
 // Auto theme follows the chart's background brightness.
@@ -650,6 +752,14 @@ void CPositionSizeCalculator::ApplyViewColors()
     ObjectSetInteger(ChartID(), m_name + "Caption", OBJPROP_COLOR, m_CmpPalette.caption_text);
     ObjectSetInteger(ChartID(), m_name + "ClientBack", OBJPROP_BGCOLOR, m_CmpPalette.client_bg);
     ObjectSetInteger(ChartID(), m_name + "ClientBack", OBJPROP_COLOR, m_CmpPalette.client_bg);
+
+    color dir_accent = (sets.TradeDirection == Long ? m_CmpPalette.buy : m_CmpPalette.sell);
+    CompactStylePanel(m_CmpAccentBar, dir_accent, dir_accent);
+    CompactStylePanel(m_CmpHeroCard, m_CmpPalette.card_bg, m_CmpPalette.card_border);
+    CompactStylePanel(m_CmpHeroAccent, dir_accent, dir_accent);
+    CompactStylePanel(m_CmpDivMeta, m_CmpPalette.divider, m_CmpPalette.divider);
+    CompactStylePanel(m_CmpSpreadCard, m_CmpPalette.edit_bg, m_CmpPalette.card_border);
+    CompactStylePanel(m_CmpPosCard, m_CmpPalette.card_bg, m_CmpPalette.card_border);
 
     m_CmpLblEntry.Color(m_CmpPalette.muted);
     m_CmpLblSL.Color(m_CmpPalette.muted);

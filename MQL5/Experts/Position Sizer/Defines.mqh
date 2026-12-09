@@ -119,16 +119,21 @@ struct CompactPalette
     color caption_text;
     color client_bg;
     color client_border;
-    color edit_bg;
+    color card_bg;       // Elevated card surfaces (hero Lots/R:R, open trades).
+    color card_border;
+    color divider;       // Hairline section dividers.
+    color edit_bg;       // Recessed input wells and spread pill.
     color edit_border;
     color text;
     color muted;         // Row labels and secondary info.
     color button_bg;
     color button_border;
     color button_text;
+    color accent;        // Active mode pills (Fixed R:R, Pending).
     color buy;
     color sell;
-    color warning;
+    color amber;         // Caution / cash mode / manual commission.
+    color warning;       // Errors and out-of-range warnings.
 };
 
 enum TRADE_DIRECTION

@@ -263,11 +263,12 @@ int QL_SymbolPositions(ulong &tickets[], int &count)
     return total;
 }
 
-// Hides the rows (and the caption) that have no trade to show. ShowCompact() shows everything first.
+// Hides the rows (and the caption / card) that have no trade to show. ShowCompact() shows everything first.
 void CPositionSizeCalculator::ShowCompactPositions()
 {
     if (m_CmpPosCount == 0)
     {
+        m_CmpPosCard.Hide();
         m_CmpLblPosCaption.Hide();
         m_CmpLblPosTarget.Hide();
     }
@@ -280,16 +281,19 @@ void CPositionSizeCalculator::ShowCompactPositions()
     }
 }
 
-// Places the caption and the rows in use below y. Returns the new bottom.
+// Places the bordered open-trades card, caption, and rows in use below y. Returns the new bottom.
 int CPositionSizeCalculator::LayoutCompactPositions(int y)
 {
     if (m_CmpPosCount == 0) return y;
     int row_height = CMP_S(18), gap = CMP_S(3), label_offset = CMP_S(3);
+    int cap_height = CMP_S(14), card_pad = CMP_S(4);
 
-    y += gap + CMP_S(6); // Space between the order card and the open trades.
-    m_CmpLblPosCaption.Move(m_CmpLblPosCaption.Left(), y + label_offset);
-    m_CmpLblPosTarget.Move(m_CmpLblPosTarget.Left(), y + label_offset + CMP_S(1)); // Smaller font.
-    y += row_height;
+    y += CMP_S(6); // Space between the utility bar and the open-trades card.
+    int card_top = y;
+    y += card_pad;
+    m_CmpLblPosCaption.Move(m_CmpLblPosCaption.Left(), y + CMP_S(1));
+    m_CmpLblPosTarget.Move(m_CmpLblPosTarget.Left(), y + CMP_S(1));
+    y += cap_height;
     for (int i = 0; i < m_CmpPosCount; i++)
     {
         y += gap;
@@ -299,6 +303,9 @@ int CPositionSizeCalculator::LayoutCompactPositions(int y)
         m_CmpBtnPosTP[i].Move(m_CmpBtnPosTP[i].Left(), y);
         y += row_height;
     }
+    y += card_pad;
+    m_CmpPosCard.Move(m_CmpPosCard.Left(), card_top);
+    m_CmpPosCard.Height(y - card_top);
     return y;
 }
 
