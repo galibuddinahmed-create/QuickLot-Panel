@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.25"
+#define VERSION "1.26"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 #define QL_FACTORY_TP_MULTIPLIER 1 // The TP_Multiplier input as shipped. Like the risk, any other value wins over the remembered fixed R:R.
@@ -292,6 +292,7 @@ int OnInit()
     if ((DeinitializationReason == REASON_CHARTCHANGE) && (OldSymbol != _Symbol))
     {
         ObjectsDeleteAll(0, ObjectPrefix, -1, OBJ_HLINE); // All lines should be deleted, so that they could be recreated at new sets. values.
+        ObjectsDeleteAll(0, ObjectPrefix + QL_POS_TEXT, -1, OBJ_LABEL); // Remove open-trade TP labels so they aren't orphaned on the new symbol.
         if (SymbolChange == SYMBOL_CHART_CHANGE_EACH_OWN)
         {
             ExtDialog.SaveSettingsOnDisk(OldSymbol); // Save old symbol's settings.
@@ -314,6 +315,7 @@ int OnInit()
     }
 
     bool is_InitControlsValues_required = false;
+    QL_CommissionAllowRemembered = false;
     QL_RiskSource = "this chart's own settings"; // For the Experts tab. The block below sets it for a chart without settings.
     // Normal attempt to load settings fails (attempted in not chart change case and in chart case with 'each pair own settings' case
     if ((((DeinitializationReason != REASON_CHARTCHANGE) || ((DeinitializationReason == REASON_CHARTCHANGE) && (OldSymbol != _Symbol) && (SymbolChange == SYMBOL_CHART_CHANGE_EACH_OWN))) && (!ExtDialog.LoadSettingsFromDisk())) 
@@ -359,8 +361,8 @@ int OnInit()
         else sets.RiskFromPositionSize = false;
         sets.CommissionPerLot = DefaultCommission; // Commission charged per lot (one side) in account currency or %.
         sets.CommissionType = DefaultCommissionType;
+        QL_CommissionAllowRemembered = (DefaultCommission == 0); // Remembered commission applies only when the input wasn't set on purpose.
         sets.CustomBalance = CustomBalance;
-        sets.RiskFromPositionSize = false;
         sets.AccountButton = DefaultAccountButton;
         sets.IncludeOrders = DefaultIncludeOrders; // Will portfolio risk calculation include all orders?
         sets.IgnoreOrdersWithoutSL = DefaultIgnoreOrdersWithoutSL; // If true, portfolio risk calculation will skip orders without stop-loss.

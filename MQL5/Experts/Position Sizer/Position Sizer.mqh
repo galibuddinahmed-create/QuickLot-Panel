@@ -51,8 +51,11 @@ private:
     CButton          m_CmpBtnPosTP[QL_POSITION_ROWS];
     ulong            m_CmpPosTicket[QL_POSITION_ROWS];
     int              m_CmpPosCount; // Rows in use.
-    ulong            m_CmpRiskModeSwitchTime; // GetTickCount64() of the last % / cash switch: a risk box edit that ends right after it is stale.
+    ulong            m_CmpRiskModeSwitchTime; // GetTickCount64() of the last % / cash switch: a stale end-edit matching old/new text is ignored.
+    string           m_CmpRiskModeSwitchOldText, m_CmpRiskModeSwitchNewText;
     double           m_PosLineCommission, m_PosLineCommissionReward; // For the TP line labels while a line is dragged.
+    ulong            m_PosLineDrawnTicket[QL_POSITION_ROWS];
+    double           m_PosLineDrawnPrice[QL_POSITION_ROWS];
     CPanelList       *CompactTabList;
     CompactPalette   m_CmpPalette;
     bool             m_CmpIsDark;
@@ -474,9 +477,13 @@ void CPositionSizeCalculator::InitVariables()
     CompactPanelWidth = 0;
     m_CmpPosCount = 0;
     m_CmpRiskModeSwitchTime = 0;
+    m_CmpRiskModeSwitchOldText = "";
+    m_CmpRiskModeSwitchNewText = "";
     ArrayInitialize(m_CmpPosTicket, 0);
     m_PosLineCommission = 0;
     m_PosLineCommissionReward = 0;
+    ArrayInitialize(m_PosLineDrawnTicket, 0);
+    ArrayInitialize(m_PosLineDrawnPrice, 0);
 }
 
 //+--------+
@@ -8092,7 +8099,11 @@ void CalculateRiskAndPositionSize()
         PositionDirection = POSITION_TYPE_SELL;
         OrderType = ORDER_TYPE_SELL;
     }
-    else return;
+    else
+    {
+        OutputPositionSize = 0;
+        return;
+    }
 
     // If account currency == pair's base currency, adjust UnitCost to future rate (SL). Works only for Forex pairs.
     if ((AccountCurrency == BaseCurrency) && ((CalcMode == SYMBOL_CALC_MODE_FOREX) || (CalcMode == SYMBOL_CALC_MODE_FOREX_NO_LEVERAGE)) && (tStopLossLevel != 0))

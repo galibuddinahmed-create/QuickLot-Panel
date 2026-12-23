@@ -154,20 +154,60 @@ bool QL_RRAtPrice(const QLPosition &p, const double price, const double commissi
 bool QL_TPForRR(const QLPosition &p, const double target, const double commission_reward, double &tp)
 {
     if (!QL_HasRisk(p)) return false;
-    // Profit per price unit in the TP direction, measured over the SL distance. Profit is linear in the price distance.
+    // Initial estimate from a test probe in the TP direction; then refined with OrderCalcProfit() so pairs where
+    // account currency == base currency (non-linear profit conversion) still land on the exact target R:R.
     double sl_distance = MathAbs(p.open - p.sl);
-    double test_price = p.open - sl_distance;
-    if (p.buy) test_price = p.open + sl_distance;
+    if ((!p.buy) && (p.open - sl_distance <= 0)) sl_distance = p.open * 0.5;
+    if (sl_distance <= 0) return false;
+    double side = p.buy ? 1.0 : -1.0;
+    double test_price = p.open + side * sl_distance;
     double test_profit = 0;
     if ((!OrderCalcProfit(QL_OrderType(p), p.symbol, p.volume, p.open, test_price, test_profit)) || (test_profit <= 0)) return false;
 
     // R:R = (TP profit - commission) / risk, so the TP profit has to be target x risk + commission.
     double wanted_profit = target * p.risk + 2 * commission_reward * p.volume;
     double tick = QL_TickSize(p.symbol);
-    double tp_distance = MathCeil(wanted_profit / test_profit * sl_distance / tick - 0.0000001) * tick;
     int digits = (int)SymbolInfoInteger(p.symbol, SYMBOL_DIGITS);
-    if (p.buy) tp = NormalizeDouble(p.open + tp_distance, digits);
-    else tp = NormalizeDouble(p.open - tp_distance, digits);
+    double tp_distance = wanted_profit / test_profit * sl_distance;
+
+    // Refine for non-linear FX conversion (e.g. USD account on USDJPY).
+    for (int iter = 0; iter < 3; iter++)
+    {
+        double candidate = p.open + side * tp_distance;
+        if (candidate <= 0) break;
+        double actual_profit = 0;
+        if ((!OrderCalcProfit(QL_OrderType(p), p.symbol, p.volume, p.open, candidate, actual_profit)) || (actual_profit <= 0)) break;
+        double adjusted_distance = tp_distance * (wanted_profit / actual_profit);
+        if (MathAbs(adjusted_distance - tp_distance) < tick / 2)
+        {
+            tp_distance = adjusted_distance;
+            break;
+        }
+        tp_distance = adjusted_distance;
+    }
+
+    tp_distance = MathCeil(tp_distance / tick - 0.0000001) * tick;
+    tp = NormalizeDouble(p.open + side * tp_distance, digits);
+    if (tp <= 0) return false;
+
+    // Fine-tune by whole ticks against QL_RRAtPrice() so the displayed R:R matches target at the closest tick.
+    double rr = 0;
+    if (!QL_RRAtPrice(p, tp, commission_reward, rr)) return true;
+    for (int k = 0; (k < 200) && (rr < target - 0.0000001); k++)
+    {
+        double next = NormalizeDouble(tp + side * tick, digits);
+        if (next <= 0) break;
+        tp = next;
+        if (!QL_RRAtPrice(p, tp, commission_reward, rr)) break;
+    }
+    for (int k = 0; k < 200; k++)
+    {
+        double closer = NormalizeDouble(tp - side * tick, digits);
+        if ((closer <= 0) || ((closer - p.open) * side <= 0)) break;
+        double closer_rr = 0;
+        if ((!QL_RRAtPrice(p, closer, commission_reward, closer_rr)) || (closer_rr < target - 0.0000001)) break;
+        tp = closer;
+    }
     return true;
 }
 
@@ -324,20 +364,42 @@ void CPositionSizeCalculator::DisplayCompactPositions()
             MoveAndResize();
         }
     }
-    if (count == 0) return;
+    if (count == 0)
+    {
+        ArrayInitialize(m_CmpPosTicket, 0);
+        return;
+    }
 
     string caption = TRANSLATION_QL_POSITIONS_CAPTION;
     if (total > count) caption += " (" + IntegerToString(count) + " " + TRANSLATION_QL_POSITIONS_OF + " " + IntegerToString(total) + ")";
     m_CmpLblPosCaption.Text(caption);
 
+    // Remember previous ticket -> typed target R:R so a trade shifting up when another closes keeps its own target.
+    ulong prev_tickets[QL_POSITION_ROWS];
+    string prev_targets[QL_POSITION_ROWS];
+    for (int i = 0; i < QL_POSITION_ROWS; i++)
+    {
+        prev_tickets[i] = m_CmpPosTicket[i];
+        prev_targets[i] = m_CmpEdtPosRR[i].Text();
+    }
+
     double commission = CalculateCommission(); // One way per lot, losing outcome. Also refreshes CommissionReward.
     double commission_reward = CommissionReward;
     for (int i = 0; i < count; i++)
     {
-        if (m_CmpPosTicket[i] != tickets[i]) // Another trade in this row: its target starts at the TP multiplier.
+        if (m_CmpPosTicket[i] != tickets[i]) // Another trade in this row: keep its typed target if it moved from another row.
         {
+            string target_text = DoubleToString(sets.TPMultiplier, 2);
+            for (int p_idx = 0; p_idx < QL_POSITION_ROWS; p_idx++)
+            {
+                if ((prev_tickets[p_idx] == tickets[i]) && (prev_targets[p_idx] != ""))
+                {
+                    target_text = prev_targets[p_idx];
+                    break;
+                }
+            }
             m_CmpPosTicket[i] = tickets[i];
-            m_CmpEdtPosRR[i].Text(DoubleToString(sets.TPMultiplier, 2));
+            m_CmpEdtPosRR[i].Text(target_text);
         }
         QLPosition p;
         if (!QL_ReadPosition(tickets[i], commission, commission_reward, p))
@@ -440,6 +502,7 @@ void CPositionSizeCalculator::SetPositionTPForRR(const int row)
         Alert(trade + TRANSLATION_QL_MESSAGE_CANT_PRICE);
         return;
     }
+    if (MathAbs(new_tp - p.tp) < QL_TickSize(p.symbol) / 2) return; // Already at the target R:R.
     QL_ApplyPositionTP(p, new_tp, commission_reward);
     UpdatePositionLines();
     DisplayCompactPositions();
@@ -469,10 +532,45 @@ void CPositionSizeCalculator::UpdatePositionLines()
         ObjectDelete(ChartID(), name);
         ObjectDelete(ChartID(), ObjectPrefix + QL_POS_TEXT + ticket);
     }
-    if (count == 0) return;
+    // Also remove any orphaned TP labels (e.g. after symbol change deleted only OBJ_HLINE, or manual line deletion).
+    string text_prefix = ObjectPrefix + QL_POS_TEXT;
+    for (int i = ObjectsTotal(ChartID(), 0, OBJ_LABEL) - 1; i >= 0; i--)
+    {
+        string name = ObjectName(ChartID(), i, 0, OBJ_LABEL);
+        if (StringFind(name, text_prefix) != 0) continue;
+        string ticket = StringSubstr(name, StringLen(text_prefix));
+        bool listed = false;
+        for (int j = 0; j < count; j++)
+        {
+            if ((string)tickets[j] == ticket) listed = true;
+        }
+        if (listed) continue;
+        ObjectDelete(ChartID(), name);
+    }
+    if (count == 0)
+    {
+        ArrayInitialize(m_PosLineDrawnTicket, 0);
+        ArrayInitialize(m_PosLineDrawnPrice, 0);
+        return;
+    }
 
     m_PosLineCommission = CalculateCommission(); // Kept for the live labels while dragging.
     m_PosLineCommissionReward = CommissionReward;
+    // Clear slots belonging to closed/unlisted tickets so newly opened tickets can always claim a slot.
+    for (int j = 0; j < QL_POSITION_ROWS; j++)
+    {
+        if (m_PosLineDrawnTicket[j] == 0) continue;
+        bool still_listed = false;
+        for (int k = 0; k < count; k++)
+        {
+            if (tickets[k] == m_PosLineDrawnTicket[j]) still_listed = true;
+        }
+        if (!still_listed)
+        {
+            m_PosLineDrawnTicket[j] = 0;
+            m_PosLineDrawnPrice[j] = 0;
+        }
+    }
     for (int j = 0; j < count; j++) DrawPositionLine(tickets[j]);
 }
 
@@ -520,6 +618,16 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
     ObjectSetInteger(ChartID(), line, OBJPROP_STYLE, style);
     if (!QL_MouseLeftDown) ObjectSetDouble(ChartID(), line, OBJPROP_PRICE, price); // Back to the trade's TP, unless it is being dragged.
     QL_DrawPositionLineLabel(p, m_PosLineCommissionReward);
+    double current_price = ObjectGetDouble(ChartID(), line, OBJPROP_PRICE);
+    for (int j = 0; j < QL_POSITION_ROWS; j++)
+    {
+        if ((m_PosLineDrawnTicket[j] == ticket) || (m_PosLineDrawnTicket[j] == 0))
+        {
+            m_PosLineDrawnTicket[j] = ticket;
+            m_PosLineDrawnPrice[j] = current_price;
+            break;
+        }
+    }
 }
 
 int QL_LineFontSize()
@@ -543,7 +651,7 @@ void QL_DrawPositionLineLabel(const QLPosition &p, const double commission_rewar
     DrawLineLabel(ObjectPrefix + QL_POS_TEXT + (string)p.ticket, s, price, true, QL_LineFontSize() - (int)font_size);
 }
 
-// While the mouse button is down: refresh the labels so the R:R follows a dragged line.
+// While the mouse button is down: refresh only the labels whose line actually moved, so panning the chart does zero extra work.
 void CPositionSizeCalculator::UpdatePositionLineLabels()
 {
     string line_prefix = ObjectPrefix + QL_POS_LINE;
@@ -552,9 +660,24 @@ void CPositionSizeCalculator::UpdatePositionLineLabels()
     {
         string name = ObjectName(ChartID(), i, 0, OBJ_HLINE);
         if (StringFind(name, line_prefix) != 0) continue;
+        ulong ticket = (ulong)StringToInteger(StringSubstr(name, StringLen(line_prefix)));
+        double price = ObjectGetDouble(ChartID(), name, OBJPROP_PRICE);
+        int slot = -1;
+        bool moved = true;
+        for (int j = 0; j < QL_POSITION_ROWS; j++)
+        {
+            if (m_PosLineDrawnTicket[j] == ticket)
+            {
+                slot = j;
+                moved = (MathAbs(price - m_PosLineDrawnPrice[j]) > 0.000000001);
+                break;
+            }
+        }
+        if (!moved) continue;
         QLPosition p;
-        if (!QL_ReadPosition((ulong)StringToInteger(StringSubstr(name, StringLen(line_prefix))), m_PosLineCommission, m_PosLineCommissionReward, p)) continue;
+        if (!QL_ReadPosition(ticket, m_PosLineCommission, m_PosLineCommissionReward, p)) continue;
         QL_DrawPositionLineLabel(p, m_PosLineCommissionReward);
+        if (slot >= 0) m_PosLineDrawnPrice[slot] = price;
         any = true;
     }
     if (any) ChartRedraw();

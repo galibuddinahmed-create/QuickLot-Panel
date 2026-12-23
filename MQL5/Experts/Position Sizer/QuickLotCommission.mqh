@@ -31,6 +31,7 @@
 bool CommissionFromBroker = false; // True while the broker's commission rules for the symbol are in use; false while the typed commission is used.
 double BrokerCommissionPerLot = 0; // One-way commission per lot from the broker's rules, in the account currency (includes the profit-only part).
 string CommissionMemoryKey = "";   // Server and symbol whose remembered commission has already been applied.
+bool QL_CommissionAllowRemembered = false; // True only on a fresh chart without saved settings and with DefaultCommission == 0.
 
 // The one-way per-lot commission the calculations use (in % if the typed commission is in %).
 double CommissionPerLotInUse()
@@ -61,14 +62,16 @@ string CurrentCommissionMemoryKey()
     return server + "|" + SymbolForTrading;
 }
 
-// Takes the commission typed for this server and symbol on any chart. Runs once per symbol.
+// Takes the commission typed for this server and symbol on any chart. Runs once per symbol, only when allowed
+// (fresh chart without its own settings file and DefaultCommission == 0).
 void ApplyRememberedCommission()
 {
+    if (!QL_CommissionAllowRemembered) return;
     string key = CurrentCommissionMemoryKey();
     if ((key == "") || (key == CommissionMemoryKey)) return;
     CommissionMemoryKey = key;
     if (!FileIsExist(QL_COMMISSION_FILE)) return;
-    int fh = FileOpen(QL_COMMISSION_FILE, FILE_READ | FILE_SHARE_READ | FILE_TXT);
+    int fh = FileOpen(QL_COMMISSION_FILE, FILE_READ | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_TXT);
     if (fh == INVALID_HANDLE) return;
     while (!FileIsEnding(fh))
     {
@@ -94,22 +97,24 @@ void RememberCommission()
     int fh;
     if (FileIsExist(QL_COMMISSION_FILE))
     {
-        fh = FileOpen(QL_COMMISSION_FILE, FILE_READ | FILE_SHARE_READ | FILE_TXT);
-        if (fh != INVALID_HANDLE)
+        fh = FileOpen(QL_COMMISSION_FILE, FILE_READ | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_TXT);
+        if (fh == INVALID_HANDLE)
         {
-            while (!FileIsEnding(fh))
-            {
-                string line = FileReadString(fh);
-                if ((line == "") || (StringFind(line, key + "\t") == 0)) continue; // This symbol's old line is replaced below.
-                ArrayResize(lines, count + 1, 100);
-                lines[count] = line;
-                count++;
-            }
-            FileClose(fh);
+            Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + QL_COMMISSION_FILE + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
+            return;
         }
+        while (!FileIsEnding(fh))
+        {
+            string line = FileReadString(fh);
+            if ((line == "") || (StringFind(line, key + "\t") == 0)) continue; // This symbol's old line is replaced below.
+            ArrayResize(lines, count + 1, 100);
+            lines[count] = line;
+            count++;
+        }
+        FileClose(fh);
     }
 
-    fh = FileOpen(QL_COMMISSION_FILE, FILE_WRITE | FILE_TXT);
+    fh = FileOpen(QL_COMMISSION_FILE, FILE_WRITE | FILE_SHARE_READ | FILE_TXT);
     if (fh == INVALID_HANDLE)
     {
         Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + QL_COMMISSION_FILE + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));

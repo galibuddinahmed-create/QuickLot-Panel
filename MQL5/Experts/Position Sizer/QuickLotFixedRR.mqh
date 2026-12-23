@@ -51,22 +51,28 @@ bool FixedRRTakeProfitLevel(double &level)
         if (adjustment <= 0) break;
         rate_adjustment = adjustment;
     }
-    if (sets.SpreadAdjustmentTP) distance += CurrentSpread(); // The line goes this much farther; RealTakeProfitLevelFromBase() takes the spread off again.
+    double spread = sets.SpreadAdjustmentTP ? CurrentSpread() : 0;
+    if (spread > 0) distance += spread; // The line goes this much farther; RealTakeProfitLevelFromBase() takes the spread off again.
+    int digits = (int)SymbolInfoInteger(SymbolForTrading, SYMBOL_DIGITS);
+    if (digits < 0) digits = _Digits;
     distance = MathCeil(distance / TickSize - 0.0000001) * TickSize;
-    level = NormalizeDouble(tEntryLevel + side * distance, _Digits);
+    level = NormalizeDouble(tEntryLevel + side * distance, digits);
 
     // Fine-tune by whole ticks against the panel's own rounding: the closest TP at which the panel shows the target (2.00, not 1.99).
     double rr = QL_PanelRRAt(level);
     if (rr < 0) return true; // The position size isn't known yet - the estimate above is used.
-    for (int k = 0; (k < 20) && (rr < target - 0.0000001); k++)
+    bool outside_spread = ((spread > 0) && (MathAbs(level - tEntryLevel) > spread));
+    for (int k = 0; (k < 200) && (rr < target - 0.0000001); k++)
     {
-        level = NormalizeDouble(level + side * TickSize, _Digits);
+        level = NormalizeDouble(level + side * TickSize, digits);
         rr = QL_PanelRRAt(level);
     }
-    for (int k = 0; k < 20; k++)
+    for (int k = 0; k < 200; k++)
     {
-        double closer = NormalizeDouble(level - side * TickSize, _Digits);
+        double closer = NormalizeDouble(level - side * TickSize, digits);
         if ((closer - tEntryLevel) * side <= 0) break;
+        // Stop before crossing into the spread, where RealTakeProfitLevelFromBase() jumps back to the unadjusted price.
+        if ((outside_spread) && (MathAbs(closer - tEntryLevel) <= spread)) break;
         if (QL_PanelRRAt(closer) < target - 0.0000001) break;
         level = closer;
     }

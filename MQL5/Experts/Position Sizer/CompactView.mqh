@@ -852,7 +852,11 @@ void CPositionSizeCalculator::RefreshCompactTheme()
 void CPositionSizeCalculator::ProcessCompactObjectClick(const string sparam)
 {
     if (sparam == m_name + "m_CmpEdtEntry") m_CmpEdtEntry.PropFlags(1);
-    else if (sparam == m_name + "m_CmpEdtRisk") m_CmpEdtRisk.PropFlags(1);
+    else if (sparam == m_name + "m_CmpEdtRisk")
+    {
+        m_CmpEdtRisk.PropFlags(1);
+        m_CmpRiskModeSwitchTime = 0; // Fresh click into the risk box cancels any stale-switch guard.
+    }
     else if (sparam == m_name + "m_CmpEdtSL") m_CmpEdtSL.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtTP") m_CmpEdtTP.PropFlags(1);
     else if (sparam == m_name + "m_CmpEdtComment") m_CmpEdtComment.PropFlags(1);
@@ -1019,13 +1023,25 @@ void CPositionSizeCalculator::OnClickBtnCmpRiskMode()
         }
         sets.UseMoneyInsteadOfPercentage = true;
     }
-    // If the risk box was being typed in, MT5 may report the end of that edit after this click. Its text belongs to the old
-    // mode (0.50 meant 0.50%), so OnEndEditCmpRisk() ignores an edit that ends within a second of the switch.
-    if (m_CmpEdtRisk.PropFlags()) m_CmpRiskModeSwitchTime = GetTickCount64();
+    // If the risk box was being typed in, MT5 may report the end of that edit after this click. Remember the pre-switch
+    // and post-switch text so OnEndEditCmpRisk() ignores only that stale event and never drops a newly typed value.
+    bool was_editing = m_CmpEdtRisk.PropFlags();
+    if (was_editing)
+    {
+        m_CmpRiskModeSwitchOldText = m_CmpEdtRisk.Text();
+        m_CmpRiskModeSwitchTime = GetTickCount64();
+    }
+    else
+    {
+        m_CmpRiskModeSwitchTime = 0;
+        m_CmpRiskModeSwitchOldText = "";
+        m_CmpRiskModeSwitchNewText = "";
+    }
     m_CmpEdtRisk.PropFlags(0); // Show the amount in the new mode.
     sets.RiskFromPositionSize = false;
     CalculateRiskAndPositionSize();
     DisplayValues();
+    if (was_editing) m_CmpRiskModeSwitchNewText = m_CmpEdtRisk.Text();
     SaveRiskDefault(how);
 }
 
@@ -1076,14 +1092,20 @@ void CPositionSizeCalculator::OnEndEditCmpEntry()
 void CPositionSizeCalculator::OnEndEditCmpRisk()
 {
     m_CmpEdtRisk.PropFlags(0); // Reset the 'being edited' flag.
-    if ((m_CmpRiskModeSwitchTime > 0) && (GetTickCount64() - m_CmpRiskModeSwitchTime < 1000)) // Stale: see OnClickBtnCmpRiskMode().
+    string edited_text = m_CmpEdtRisk.Text();
+    if ((m_CmpRiskModeSwitchTime > 0) && (GetTickCount64() - m_CmpRiskModeSwitchTime < 1000) &&
+        ((edited_text == m_CmpRiskModeSwitchOldText) || (edited_text == m_CmpRiskModeSwitchNewText))) // Stale: see OnClickBtnCmpRiskMode().
     {
         m_CmpRiskModeSwitchTime = 0;
-        Print(PANEL_NAME + ": ignored \"" + m_CmpEdtRisk.Text() + "\" in the risk box - the Risk % / cash button was pressed while it was being typed in.");
+        m_CmpRiskModeSwitchOldText = "";
+        m_CmpRiskModeSwitchNewText = "";
+        Print(PANEL_NAME + ": ignored \"" + edited_text + "\" in the risk box - the Risk % / cash button was pressed while it was being typed in.");
         DisplayCompactValues();
         return;
     }
     m_CmpRiskModeSwitchTime = 0;
+    m_CmpRiskModeSwitchOldText = "";
+    m_CmpRiskModeSwitchNewText = "";
     if ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues))
     {
         if (ConfirmCashNotPercent(m_CmpEdtRisk.Text())) // A % typed into the cash box: risk that % instead.

@@ -78,7 +78,24 @@ ulong QL_OpenedTickets[];         // Market positions opened by the current DoTr
 double QL_SizingFillBuffer = 0;   // The room (in price) the current size leaves for the fill. 0 when off or for pending orders.
 double QL_FillBuffer = 0;         // QL_FillMoveBuffer()'s last result,
 int QL_FillBufferSide = 0;        // for buys (1) or sells (-1),
+string QL_FillBufferSymbol = "";  // for this trading symbol,
 ulong QL_FillBufferTime = 0;      // worked out at this GetTickCount64().
+
+// SymbolForTrading's point size (falls back to the chart's _Point if unavailable).
+double QL_SymbolPoint()
+{
+    double pt = SymbolInfoDouble(SymbolForTrading, SYMBOL_POINT);
+    if (pt <= 0) pt = _Point;
+    return pt;
+}
+
+// SymbolForTrading's digits (falls back to the chart's _Digits if unavailable).
+int QL_SymbolDigits()
+{
+    int digits = (int)SymbolInfoInteger(SymbolForTrading, SYMBOL_DIGITS);
+    if (digits < 0) digits = _Digits;
+    return digits;
+}
 
 // How much worse than the price now a market order may fill: the largest move against the trade within any half second of the
 // last minute (the ask rising for a buy, the bid falling for a sell). Worked out at most once a second. 0 without ticks.
@@ -87,8 +104,9 @@ double QL_FillMoveBuffer(const bool is_buy)
     int side = -1;
     if (is_buy) side = 1;
     ulong now = GetTickCount64();
-    if ((side == QL_FillBufferSide) && (now - QL_FillBufferTime < 1000)) return QL_FillBuffer;
+    if ((side == QL_FillBufferSide) && (SymbolForTrading == QL_FillBufferSymbol) && (now - QL_FillBufferTime < 1000)) return QL_FillBuffer;
     QL_FillBufferSide = side;
+    QL_FillBufferSymbol = SymbolForTrading;
     QL_FillBufferTime = now;
     QL_FillBuffer = 0;
 
@@ -129,7 +147,7 @@ double QL_SizingBuffer()
 string QL_FillBufferNote()
 {
     if (QL_SizingFillBuffer <= 0) return "";
-    return TRANSLATION_QL_FILL_ROOM + " " + IntegerToString((int)MathRound(QL_SizingFillBuffer / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS + " " + TRANSLATION_QL_FILL_ROOM_WHY + ".";
+    return TRANSLATION_QL_FILL_ROOM + " " + IntegerToString((int)MathRound(QL_SizingFillBuffer / QL_SymbolPoint())) + " " + TRANSLATION_COMPACT_LABEL_POINTS + " " + TRANSLATION_QL_FILL_ROOM_WHY + ".";
 }
 
 // Returns false if the symbol is outside its trading sessions now (according to the symbol's session table).
@@ -147,9 +165,11 @@ bool IsSymbolSessionOpen(const string symbol, string &next_open_info)
 
     for (int i = 0; SymbolInfoSessionTrade(symbol, (ENUM_DAY_OF_WEEK)dt.day_of_week, i, from, to); i++)
     {
-        any_session = true;
         int start = (int)from, end = (int)to;
+        if ((start == 0) && (end == 0)) continue; // Empty/closed session placeholder.
+        any_session = true;
         if (end == 0) end = 86400; // 24:00.
+        if (start == end) continue; // Zero-length session.
         if (end > start)
         {
             if ((seconds >= start) && (seconds < end)) return true;
@@ -164,8 +184,12 @@ bool IsSymbolSessionOpen(const string symbol, string &next_open_info)
     {
         for (int i = 0; SymbolInfoSessionTrade(symbol, (ENUM_DAY_OF_WEEK)((dt.day_of_week + d) % 7), i, from, to); i++)
         {
+            int start_sec = (int)from, end_sec = (int)to;
+            if ((start_sec == 0) && (end_sec == 0)) continue;
+            if (end_sec == 0) end_sec = 86400;
+            if (start_sec == end_sec) continue;
             any_session = true;
-            datetime start = day_start + d * 86400 + (int)from;
+            datetime start = day_start + d * 86400 + start_sec;
             if ((start > now) && ((next == 0) || (start < next))) next = start;
         }
     }
@@ -217,7 +241,7 @@ bool QL_ConfirmThenSizeMarketOrder(bool &ask_later)
     }
 
     ExtDialog.RefreshValues(); // The entry at the price now, the stop-loss warning, and the size for them.
-    if ((sets.StopLossLevel > sets.EntryLevel) != is_sell) // The price went through the stop-loss: the refresh would turn a buy into a sell.
+    if ((sets.StopLossLevel == sets.EntryLevel) || ((sets.StopLossLevel > sets.EntryLevel) != is_sell)) // The price reached or went through the stop-loss (exact touch would leave a stale size).
     {
         Alert(PANEL_NAME + ": " + SymbolForTrading + " - " + TRANSLATION_QL_SL_CROSSED);
         return false;
@@ -228,8 +252,11 @@ bool QL_ConfirmThenSizeMarketOrder(bool &ask_later)
         return false;
     }
     if ((sets.EntryLevel != entry_before) || (OutputPositionSize != size_before))
-        Print(PANEL_NAME + ": " + TRANSLATION_QL_SIZED_AT_OK + " - entry " + DoubleToString(entry_before, _Digits) + " -> " + DoubleToString(sets.EntryLevel, _Digits) +
+    {
+        int digits = QL_SymbolDigits();
+        Print(PANEL_NAME + ": " + TRANSLATION_QL_SIZED_AT_OK + " - entry " + DoubleToString(entry_before, digits) + " -> " + DoubleToString(sets.EntryLevel, digits) +
               ", size " + DoubleToString(size_before, LotStep_digits) + " -> " + DoubleToString(OutputPositionSize, LotStep_digits) + ".");
+    }
     return true;
 }
 
@@ -287,7 +314,9 @@ void QL_ReportFillRisk(const ulong ticket)
     double risk_per_lot = MathAbs(open - sl) * QL_LossPerPricePerLot + QL_CommissionPerLot;
     double risk = risk_per_lot * volume;
     string currency = AccountInfoString(ACCOUNT_CURRENCY);
-    string info = PANEL_NAME + ": " + SymbolForTrading + " " + TRANSLATION_QL_FILLED_AT + " " + DoubleToString(open, _Digits) + " (" + TRANSLATION_QL_SIZED_FOR + " " + DoubleToString(sets.EntryLevel, _Digits) + " + " + IntegerToString((int)MathRound(QL_SizingFillBuffer / _Point)) + " " + TRANSLATION_COMPACT_LABEL_POINTS + "), " +
+    int digits = QL_SymbolDigits();
+    string sign = (sets.StopLossLevel > sets.EntryLevel) ? " - " : " + ";
+    string info = PANEL_NAME + ": " + SymbolForTrading + " " + TRANSLATION_QL_FILLED_AT + " " + DoubleToString(open, digits) + " (" + TRANSLATION_QL_SIZED_FOR + " " + DoubleToString(sets.EntryLevel, digits) + sign + IntegerToString((int)MathRound(QL_SizingFillBuffer / QL_SymbolPoint())) + " " + TRANSLATION_COMPACT_LABEL_POINTS + "), " +
                   TRANSLATION_QL_RISK_AT_FILL + " " + DoubleToString(risk, 2) + " " + currency + ", " + TRANSLATION_QL_RISK_LIMIT + " " + DoubleToString(RiskMoney, 2) + " " + currency;
     if (risk <= RiskMoney + 0.005)
     {

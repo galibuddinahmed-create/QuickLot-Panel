@@ -900,10 +900,10 @@ bool CheckConfirmation(const ENUM_ORDER_TYPE ot, const double PositionSize, cons
     if (PositionMargin != 0) message += TRANSLATION_TAB_BUTTON_MARGIN + ": " + FormatDouble(DoubleToString(PositionMargin, 2)) + " " + AccountCurrency + "\n";
     if (sets.EntryType == StopLimit) message += TRANSLATION_LABEL_STOPPRICE + ": " + DoubleToString(sets.StopPriceLevel, digits) + "\n";
     message += TRANSLATION_LABEL_ENTRY + ": " + DoubleToString(sets.EntryLevel, digits) + "\n";
-    if (!sets.DoNotApplyStopLoss) message += TRANSLATION_LABEL_STOPLOSS + ": " + DoubleToString(sets.StopLossLevel, digits) + "\n";
+    if (!sets.DoNotApplyStopLoss) message += TRANSLATION_LABEL_STOPLOSS + ": " + DoubleToString(sl, digits) + "\n";
     if ((sets.TakeProfitLevel > 0) && (!sets.DoNotApplyTakeProfit))
     {
-        message += TRANSLATION_LABEL_TAKEPROFIT + ": " + DoubleToString(sets.TakeProfitLevel, digits);
+        message += TRANSLATION_LABEL_TAKEPROFIT + ": " + DoubleToString(tp, digits);
         if (sets.TakeProfitsNumber > 1) message += " (" + TRANSLATION_MESSAGE_MULTIPLE + ")";
         message += "\n";
     }
