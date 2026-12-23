@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "2.00"
+#define VERSION "2.01"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -247,12 +247,27 @@ void QL_SetStateGv(const double val)
     GlobalVariableSet(gv, val);
 }
 
-// Guarantees draggable QuickLot lines stay selectable & selected when DefaultLinesSelected=true
+// Keeps QuickLot trade lines behind panels (OBJPROP_BACK=true) and draggable when DefaultLinesSelected=true
 // (also self-heals old saved settings files where WasSelectedStopLossLine became 0).
 void QL_EnsureLinesSelected()
 {
-    if (!DefaultLinesSelected) return;
     long cid = ChartID();
+    if (ObjectFind(cid, ObjectPrefix + "StopLossLine") >= 0)
+        ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_BACK, true);
+    if (ObjectFind(cid, ObjectPrefix + "EntryLine") >= 0)
+        ObjectSetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_BACK, true);
+    if (ObjectFind(cid, ObjectPrefix + "TakeProfitLine") >= 0)
+        ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+    if (!DisableStopLimit && ObjectFind(cid, ObjectPrefix + "StopPriceLine") >= 0)
+        ObjectSetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_BACK, true);
+    for (int i = 1; i < sets.TakeProfitsNumber; i++)
+    {
+        string tp = ObjectPrefix + "TakeProfitLine" + IntegerToString(i);
+        if (ObjectFind(cid, tp) >= 0)
+            ObjectSetInteger(cid, tp, OBJPROP_BACK, true);
+    }
+
+    if (!DefaultLinesSelected) return;
     if (ObjectFind(cid, ObjectPrefix + "StopLossLine") >= 0)
     {
         ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_SELECTABLE, true);
