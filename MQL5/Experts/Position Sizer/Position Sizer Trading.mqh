@@ -1147,7 +1147,7 @@ void DrawBELine(ulong ticket, double be_threshold, double be_price)
         ObjectSetInteger(ChartID(), obj_name, OBJPROP_SELECTABLE, false);
         ObjectSetInteger(ChartID(), obj_name, OBJPROP_HIDDEN, false);
         ObjectSetInteger(ChartID(), obj_name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-        ObjectSetInteger(ChartID(), obj_name, OBJPROP_BACK, DrawTextAsBackground);
+        ObjectSetInteger(ChartID(), obj_name, OBJPROP_BACK, true);
         ObjectSetString(ChartID(), obj_name, OBJPROP_TOOLTIP, "");
         string text = TRANSLATION_MESSAGE_BE_FOR;
         if (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) text += TRANSLATION_MESSAGE_BUY;

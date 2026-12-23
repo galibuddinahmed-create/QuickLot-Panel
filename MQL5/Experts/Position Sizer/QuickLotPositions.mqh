@@ -325,10 +325,10 @@ void CPositionSizeCalculator::ShowCompactPositions()
 int CPositionSizeCalculator::LayoutCompactPositions(int y)
 {
     if (m_CmpPosCount == 0) return y;
-    int row_height = CMP_S(18), gap = CMP_S(3), label_offset = CMP_S(3);
-    int cap_height = CMP_S(14), card_pad = CMP_S(4);
+    int row_height = CMP_S(15), gap = CMP_S(2), label_offset = CMP_S(2);
+    int cap_height = CMP_S(12), card_pad = CMP_S(3);
 
-    y += CMP_S(6); // Space between the utility bar and the open-trades card.
+    y += CMP_S(4); // Space between the utility bar and the open-trades card.
     int card_top = y;
     y += card_pad;
     m_CmpLblPosCaption.Move(m_CmpLblPosCaption.Left(), y + CMP_S(1));
@@ -599,7 +599,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), line, OBJPROP_SELECTABLE, true);
         ObjectSetInteger(ChartID(), line, OBJPROP_SELECTED, true); // Draggable right away.
         ObjectSetInteger(ChartID(), line, OBJPROP_HIDDEN, true);
-        ObjectSetInteger(ChartID(), line, OBJPROP_BACK, false);
+        ObjectSetInteger(ChartID(), line, OBJPROP_BACK, true);
         ObjectSetString(ChartID(), line, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
     }
     if (ObjectFind(ChartID(), text) < 0)
@@ -611,9 +611,11 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), text, OBJPROP_SELECTABLE, false);
         ObjectSetInteger(ChartID(), text, OBJPROP_HIDDEN, true);
         ObjectSetInteger(ChartID(), text, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-        ObjectSetInteger(ChartID(), text, OBJPROP_BACK, DrawTextAsBackground);
+        ObjectSetInteger(ChartID(), text, OBJPROP_BACK, true);
         ObjectSetString(ChartID(), text, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
     }
+    ObjectSetInteger(ChartID(), line, OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), text, OBJPROP_BACK, true);
     ENUM_LINE_STYLE style = STYLE_DOT; // No TP yet: a suggestion.
     if (p.tp > 0) style = STYLE_DASH;
     ObjectSetInteger(ChartID(), line, OBJPROP_STYLE, style);

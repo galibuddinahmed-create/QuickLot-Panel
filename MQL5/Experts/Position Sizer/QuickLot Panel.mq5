@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.33"
+#define VERSION "1.35"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -432,6 +432,7 @@ void QL_ApplyZOrder()
         {
             z = 15;
         }
+        ObjectSetInteger(0, name, OBJPROP_BACK, false);
         ObjectSetInteger(0, name, OBJPROP_ZORDER, z);
         updated++;
     }
@@ -664,8 +665,9 @@ int OnInit()
                 QL_SuppressRedraw = false;
                 return rcSym;
             }
-            QL_Initialized = true;
-            QL_ShownOnce   = false;
+            QL_Initialized      = true;
+            QL_ShownOnce        = false;
+            QL_PositionedByWake = false; // Symbol change may change SesChart card height/stacking.
             QL_ApplyZOrder();
             QL_Sleep();
             QL_SuppressRedraw = false;
