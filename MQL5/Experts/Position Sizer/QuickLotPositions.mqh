@@ -601,6 +601,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), line, OBJPROP_HIDDEN, true);
         ObjectSetInteger(ChartID(), line, OBJPROP_BACK, false);
         ObjectSetString(ChartID(), line, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
+        QL_NotifyLinesChanged();
     }
     if (ObjectFind(ChartID(), text) < 0)
     {

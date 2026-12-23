@@ -89,6 +89,7 @@ public:
     virtual void     UpdateAdditionalFixedTP(int i);
     virtual void     FixatePanelPosition()
     {
+        if (Left() <= -1000 || Top() <= -1000) return; // Never record off-screen pre-warm sentinel into INI rects.
         remember_left = Left();
         remember_top = Top();
         int nw = m_norm_rect.Width();
@@ -2331,7 +2332,8 @@ void CPositionSizeCalculator::Minimize()
         Move(remember_left, remember_top);
         m_min_rect.Move(remember_left, remember_top);
     }
-    IniFileSave();
+    if (remember_left > -1000 && remember_top > -1000 && Left() > -1000 && Top() > -1000)
+        IniFileSave();
 }
 
 void CPositionSizeCalculator::Maximize()
@@ -2926,6 +2928,7 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                 ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
             }
+            QL_NotifyLinesChanged();
         }
         else
         {
@@ -3344,6 +3347,8 @@ void CPositionSizeCalculator::OnClickBtnLines()
 
 bool QL_OnCloseButton();
 bool QL_ShouldSuppressRedraw();
+void QL_NotifyLinesChanged();
+void QL_ApplyZOrder();
 
 void CPositionSizeCalculator::OnClickButtonClose()
 {
@@ -4437,6 +4442,7 @@ void CPositionSizeCalculator::OnClickBtnTakeProfitsNumberAdd()
 
     if ((ShowMainLineLabels) || (ShowAdditionalTPLabel)) Initialization(); // Creates necessary line labels.
     HideShowMaximize(); // For panel resizing.
+    QL_ApplyZOrder(); // Tier newly created extra TP controls above SesChart.
     RefreshValues(); // For some value to appear inside the TP edit field.
     for (int i = 0; i < sets.TakeProfitsNumber; i++)
     {
@@ -4715,6 +4721,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                 ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
             }
+            QL_NotifyLinesChanged();
         }
         else
         {
@@ -4902,6 +4909,7 @@ void CPositionSizeCalculator::OnEndEditEdtStopPrice()
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_STYLE, stopprice_line_style);
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_COLOR, stopprice_line_color);
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_WIDTH, stopprice_line_width);
+            QL_NotifyLinesChanged();
         }
         else
         {
@@ -6935,7 +6943,11 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
     }
 
     // Put panel on top of the lines that were created later.
-    if (RestoredSomething) HideShowMaximize();
+    if (RestoredSomething)
+    {
+        HideShowMaximize();
+        QL_NotifyLinesChanged();
+    }
     return RestoredSomething;
 }
 

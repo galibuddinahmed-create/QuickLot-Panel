@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.37"
+#define VERSION "1.38"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -277,6 +277,36 @@ bool QL_ShouldSuppressRedraw()
     return QL_SuppressRedraw;
 }
 
+void QL_NotifyLinesChanged()
+{
+    if (!QL_StandbyActive && !QL_SuppressRedraw)
+        EventChartCustom(0, 7702, 0, 0, "");
+}
+
+bool QL_IsOffscreenCoord(const int x, const int y)
+{
+    return (x <= -1000 || y <= -1000);
+}
+
+void QL_ResolveFallbackWakePos(int &wx, int &wy)
+{
+    string gvx = "SCH_QL_POS_X_" + IntegerToString(ChartID());
+    string gvy = "SCH_QL_POS_Y_" + IntegerToString(ChartID());
+    if (GlobalVariableCheck(gvx) && GlobalVariableCheck(gvy))
+    {
+        double gx = GlobalVariableGet(gvx);
+        double gy = GlobalVariableGet(gvy);
+        if (gx >= 0.0 && gy >= 0.0)
+        {
+            wx = (int)gx;
+            wy = (int)gy;
+            return;
+        }
+    }
+    wx = MathMax(0, DefaultPanelPositionX);
+    wy = MathMax(0, DefaultPanelPositionY);
+}
+
 bool QL_RedrawStateChanged(const bool update)
 {
     QLRedrawState cur;
@@ -504,6 +534,13 @@ void QL_ClampPanelToChart()
     int ph = ExtDialog.Height();
     int curX = ExtDialog.Left();
     int curY = ExtDialog.Top();
+    if (QL_IsOffscreenCoord(curX, curY))
+    {
+        int rx = 0, ry = 0;
+        QL_ResolveFallbackWakePos(rx, ry);
+        QL_MoveToWakePos(rx, ry);
+        return;
+    }
     int nx = MathMax(0, curX);
     int ny = MathMax(0, curY);
     if (cw > pw && nx + pw > cw) nx = cw - pw;
@@ -581,7 +618,11 @@ void QL_Sleep()
     if (canSave)
     {
         ExtDialog.SaveSettingsOnDisk();
-        ExtDialog.IniFileSave();
+        if (!QL_IsOffscreenCoord(ExtDialog.Left(), ExtDialog.Top()) &&
+            !QL_IsOffscreenCoord(ExtDialog.remember_left, ExtDialog.remember_top))
+        {
+            ExtDialog.IniFileSave();
+        }
     }
 }
 
@@ -642,6 +683,12 @@ void QL_Wake(const int x, const int y)
     {
         QL_MoveToWakePos(x, y);
         QL_PositionedByWake = true;
+    }
+    else if ((x < 0 || y < 0) && QL_IsOffscreenCoord(ExtDialog.Left(), ExtDialog.Top()))
+    {
+        int rx = 0, ry = 0;
+        QL_ResolveFallbackWakePos(rx, ry);
+        QL_MoveToWakePos(rx, ry);
     }
     QL_ClampPanelToChart();
     QL_RestoreObjectsFromSleep();
@@ -973,12 +1020,17 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
         }
         ExtDialog.IniFileLoad();
         // Do not let stale per-symbol INI coordinates overwrite an explicit wake or off-screen pre-warm position.
-        if ((wake_x >= 0 && wake_y >= 0) || (wake_x <= -1000 && wake_y <= -1000))
+        if (wake_x >= 0 && wake_y >= 0)
         {
             ExtDialog.remember_left = wake_x;
             ExtDialog.remember_top  = wake_y;
             ExtDialog.Move(wake_x, wake_y);
             ExtDialog.FixatePanelPosition();
+        }
+        else if (QL_IsOffscreenCoord(wake_x, wake_y))
+        {
+            // Keep pre-warm strictly off-screen without calling FixatePanelPosition() so (-5000,-5000) never poisons INI.
+            ExtDialog.Move(wake_x, wake_y);
         }
 
         // If a hotkey is given, break up the string to check for hotkey presses in OnChartEvent().
@@ -1090,7 +1142,7 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
         ExtDialog.FixatePanelPosition(); // Remember the panel's new position for the INI file.
     }
 
-    if ((StartPanelMinimized) && (!ExtDialog.IsMinimized()) && (!Dont_Move_the_Panel_to_Default_Corner_X_Y)) // Minimize only if needs minimization. We check Dont_Move_the_Panel_to_Default_Corner_X_Y to make sure we didn't load an INI-file. An INI-file already contains a more preferred state for the panel.
+    if ((StartPanelMinimized) && (!ExtDialog.IsMinimized()) && (!Dont_Move_the_Panel_to_Default_Corner_X_Y) && !QL_IsOffscreenCoord(wake_x, wake_y)) // Minimize only if needs minimization. Never minimize during off-screen pre-warm (would save -5000 to INI).
     {
         // No access to the minmax button, no way to edit the chart height.
         // Dummy variables for passing as references.
@@ -1250,7 +1302,11 @@ void OnDeinit(const int reason)
     if ((!QL_StandbyActive) && (reason != REASON_CHARTCHANGE) && (reason != REASON_REMOVE) && (reason != REASON_PROGRAM))
     {
         ExtDialog.SaveSettingsOnDisk();
-        ExtDialog.IniFileSave();
+        if (!QL_IsOffscreenCoord(ExtDialog.Left(), ExtDialog.Top()) &&
+            !QL_IsOffscreenCoord(ExtDialog.remember_left, ExtDialog.remember_top))
+        {
+            ExtDialog.IniFileSave();
+        }
     } 
 
     if (reason == REASON_CHARTCHANGE)
@@ -1313,18 +1369,54 @@ void OnChartEvent(const int id,
         else QL_Sleep();
         return;
     }
+    if (id == CHARTEVENT_CUSTOM + 7702) return; // Ignore our own re-stack trigger sent to SesChart.
+    if (id == CHARTEVENT_CUSTOM + 7703)
+    {
+        // SesChart just brought its cards above our draggable lines; re-stack our dialog above the cards (never emits 7702 back).
+        if (!QL_StandbyActive && QL_Initialized && CheckPointer(ExtDialog) == POINTER_DYNAMIC)
+        {
+            ExtDialog.HideShowMaximize();
+            QL_MarkRedrawState();
+            ChartRedraw(0);
+        }
+        return;
+    }
     if (QL_StandbyActive) return;
 
+    static bool ql_dialog_drag_active = false;
+    bool ql_skip_dialog_event = false;
     if (id == CHARTEVENT_MOUSE_MOVE)
     {
         static bool prev_mouse_down = false;
+        static ulong last_pos_lbl_ms = 0;
         Mouse_Last_X = (int)lparam;
         Mouse_Last_Y = (int)dparam;
         QL_MouseLeftDown = (((uint)sparam & 1) == 1);
+        bool just_pressed  = (!prev_mouse_down && QL_MouseLeftDown);
         bool just_released = (prev_mouse_down && !QL_MouseLeftDown);
         prev_mouse_down = QL_MouseLeftDown;
         if (!QL_MouseLeftDown && !just_released) return; // Never churn ExtDialog.OnEvent / redraw on idle mouse moves.
-        if (QL_MouseLeftDown) ExtDialog.UpdatePositionLineLabels(); // A trade's TP line may be dragged: its R:R follows.
+
+        bool inside_dialog = false;
+        if (CheckPointer(ExtDialog) == POINTER_DYNAMIC)
+        {
+            int dx = ExtDialog.Left(), dy = ExtDialog.Top();
+            int dw = ExtDialog.Width(), dh = ExtDialog.Height();
+            inside_dialog = (Mouse_Last_X >= dx - 8 && Mouse_Last_X <= dx + dw + 8 &&
+                             Mouse_Last_Y >= dy - 8 && Mouse_Last_Y <= dy + dh + 8);
+        }
+        if (just_pressed && inside_dialog) ql_dialog_drag_active = true;
+        if (QL_MouseLeftDown)
+        {
+            ulong now_ms = GetTickCount64();
+            if (now_ms - last_pos_lbl_ms >= 40)
+            {
+                last_pos_lbl_ms = now_ms;
+                ExtDialog.UpdatePositionLineLabels(); // A trade's TP line may be dragged: its R:R follows.
+            }
+        }
+        ql_skip_dialog_event = (!ql_dialog_drag_active && !inside_dialog && !just_released);
+        if (just_released) ql_dialog_drag_active = false;
         if (((uint)sparam & 1) == 1) // While left mouse button is down.
         {
             if ((sets.SLDistanceInPoints) || ((ShowATROptions) && (sets.ATRMultiplierSL > 0)))
@@ -1688,7 +1780,7 @@ void OnChartEvent(const int id,
     }
 
     // Call Panel's event handler only if it is not a CHARTEVENT_CHART_CHANGE - workaround for minimization bug on chart switch.
-    if (id != CHARTEVENT_CHART_CHANGE)
+    if (id != CHARTEVENT_CHART_CHANGE && !ql_skip_dialog_event)
     {
         ExtDialog.OnEvent(id, lparam, dparam, sparam);
         if (id >= CHARTEVENT_CUSTOM)

@@ -26,9 +26,6 @@
 #ifndef TRANSLATION_COMPACT_LABEL_RR
 #define TRANSLATION_COMPACT_LABEL_RR "R:R"
 #endif
-#ifndef TRANSLATION_COMPACT_LABEL_COMMENT
-#define TRANSLATION_COMPACT_LABEL_COMMENT "Comment"
-#endif
 #ifndef TRANSLATION_COMPACT_LABEL_COMMISSION
 #define TRANSLATION_COMPACT_LABEL_COMMISSION "Comm."
 #endif
@@ -53,9 +50,6 @@
 #endif
 #ifndef TRANSLATION_QL_TOOLTIP_SET_TP
 #define TRANSLATION_QL_TOOLTIP_SET_TP "Move this trade's take-profit so that its R:R equals the target on the left (commission included). The stop-loss stays where it is."
-#endif
-#ifndef TRANSLATION_COMPACT_TOOLTIP_COMMENT
-#define TRANSLATION_COMPACT_TOOLTIP_COMMENT "Order comment for the trades opened by the panel (same as the Trading tab's Comment). The chart timeframe is added in front automatically. Most brokers keep up to 31 characters."
 #endif
 #ifndef TRANSLATION_COMPACT_MESSAGE_NOT_SENT_WRONG_SIDE
 #define TRANSLATION_COMPACT_MESSAGE_NOT_SENT_WRONG_SIDE "was NOT sent: the stop-loss could not be placed on the correct side of the entry. Check the SL line and try again."
