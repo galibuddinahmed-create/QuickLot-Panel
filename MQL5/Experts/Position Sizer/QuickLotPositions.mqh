@@ -167,6 +167,7 @@ bool QL_TPForRR(const QLPosition &p, const double target, const double commissio
     // R:R = (TP profit - commission) / risk, so the TP profit has to be target x risk + commission.
     double wanted_profit = target * p.risk + 2 * commission_reward * p.volume;
     double tick = QL_TickSize(p.symbol);
+    if (tick <= 0) return false;
     int digits = (int)SymbolInfoInteger(p.symbol, SYMBOL_DIGITS);
     double tp_distance = wanted_profit / test_profit * sl_distance;
 
@@ -404,6 +405,7 @@ void CPositionSizeCalculator::DisplayCompactPositions()
         QLPosition p;
         if (!QL_ReadPosition(tickets[i], commission, commission_reward, p))
         {
+            CompactSetInfo(m_CmpLblPos[i], "", m_CmpPalette.muted);
             CompactSetInfo(m_CmpLblPosRR[i], "?", m_CmpPalette.muted);
             continue;
         }
@@ -571,15 +573,20 @@ void CPositionSizeCalculator::UpdatePositionLines()
             m_PosLineDrawnPrice[j] = 0;
         }
     }
-    for (int j = 0; j < count; j++) DrawPositionLine(tickets[j]);
+    bool created_fg_label = false;
+    for (int j = 0; j < count; j++)
+    {
+        if (DrawPositionLine(tickets[j])) created_fg_label = true;
+    }
+    if (created_fg_label && !QL_ShouldSuppressRedraw()) HideShowMaximize();
 }
 
-void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
+bool CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
 {
     string line = ObjectPrefix + QL_POS_LINE + (string)ticket;
     string text = ObjectPrefix + QL_POS_TEXT + (string)ticket;
     QLPosition p;
-    if (!QL_ReadPosition(ticket, m_PosLineCommission, m_PosLineCommissionReward, p)) return;
+    if (!QL_ReadPosition(ticket, m_PosLineCommission, m_PosLineCommissionReward, p)) return false;
 
     // Where the line belongs: the trade's TP; without one, the TP for the target R:R (only with an SL to measure it from).
     double price = p.tp;
@@ -587,7 +594,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
     {
         ObjectDelete(ChartID(), line);
         ObjectDelete(ChartID(), text);
-        return;
+        return false;
     }
 
     if (ObjectFind(ChartID(), line) < 0)
@@ -601,6 +608,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), line, OBJPROP_BACK, true);
         ObjectSetString(ChartID(), line, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
     }
+    bool created_label = false;
     if (ObjectFind(ChartID(), text) < 0)
     {
         ObjectCreate(ChartID(), text, OBJ_LABEL, 0, 0, 0);
@@ -612,6 +620,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), text, OBJPROP_CORNER, CORNER_LEFT_UPPER);
         ObjectSetInteger(ChartID(), text, OBJPROP_BACK, DrawTextAsBackground);
         ObjectSetString(ChartID(), text, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
+        created_label = true;
     }
     ENUM_LINE_STYLE style = STYLE_DOT; // No TP yet: a suggestion.
     if (p.tp > 0) style = STYLE_DASH;
@@ -630,6 +639,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
             break;
         }
     }
+    return (created_label && !DrawTextAsBackground);
 }
 
 int QL_LineFontSize()
@@ -656,6 +666,17 @@ void QL_DrawPositionLineLabel(const QLPosition &p, const double commission_rewar
 // While the mouse button is down: refresh only the labels whose line actually moved, so panning the chart does zero extra work.
 void CPositionSizeCalculator::UpdatePositionLineLabels()
 {
+    bool has_drawn = false;
+    for (int j = 0; j < QL_POSITION_ROWS; j++)
+    {
+        if (m_PosLineDrawnTicket[j] != 0)
+        {
+            has_drawn = true;
+            break;
+        }
+    }
+    if (!has_drawn) return;
+
     string line_prefix = ObjectPrefix + QL_POS_LINE;
     bool any = false;
     for (int i = ObjectsTotal(ChartID(), 0, OBJ_HLINE) - 1; i >= 0; i--)
@@ -702,6 +723,7 @@ void CPositionSizeCalculator::OnPositionLineDropped(const string name)
         return;
     }
     double tick = QL_TickSize(p.symbol);
+    if (tick <= 0) return;
     int digits = (int)SymbolInfoInteger(p.symbol, SYMBOL_DIGITS);
     double price = NormalizeDouble(MathRound(ObjectGetDouble(ChartID(), name, OBJPROP_PRICE) / tick) * tick, digits);
     if ((p.tp <= 0) || (MathAbs(price - p.tp) >= tick / 2)) QL_ApplyPositionTP(p, price, commission_reward); // Not moved = nothing to do.

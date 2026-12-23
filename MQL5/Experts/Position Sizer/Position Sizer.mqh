@@ -320,7 +320,7 @@ private:
     void             DisplayCompactPositions();
     void             SetPositionTPForRR(const int row);
     double           PositionTarget(const ulong ticket);
-    void             DrawPositionLine(const ulong ticket);
+    bool             DrawPositionLine(const ulong ticket);
     void OnClickBtnCmpPosTP0() { SetPositionTPForRR(0); }
     void OnClickBtnCmpPosTP1() { SetPositionTPForRR(1); }
     void OnClickBtnCmpPosTP2() { SetPositionTPForRR(2); }
@@ -2962,10 +2962,12 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
                 m_EdtReward1.Hide();
                 m_EdtReward2.Hide();
             }
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TPAdditionalLabel", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             for (int i = 1; i < sets.TakeProfitsNumber; i++)
             {
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TPAdditionalLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             }
@@ -3123,7 +3125,7 @@ void CPositionSizeCalculator::OnClickBtnOrderType()
     if (sets.EntryType == Instant)
     {
         sets.WasSelectedEntryLine = ObjectGetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_SELECTED);
-        sets.WasSelectedStopPriceLine = ObjectGetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED);
+        if (!DisableStopLimit) sets.WasSelectedStopPriceLine = ObjectGetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED);
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
         ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_SELECTABLE, false);
         ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_SELECTED, false);
@@ -3238,11 +3240,13 @@ void CPositionSizeCalculator::OnClickBtnLines()
         DummyObjectSelect();
         if ((!HideEntryLineOnInstant) || (sets.EntryType != Instant)) ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-        if (sets.EntryType == StopLimit) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
+        if ((sets.TakeProfitLevel > 0) || ((sets.ATRMultiplierTP > 0) && ShowATROptions))
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
+        if ((!DisableStopLimit) && (sets.EntryType == StopLimit)) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
         for (int i = 1; i < sets.TakeProfitsNumber; i++)
         {
-            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
+            if (sets.TP[i] > 0)
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
         }
 
         if (ShowMainLineLabels)
@@ -3300,7 +3304,7 @@ void CPositionSizeCalculator::OnClickBtnLines()
         if ((sets.WasSelectedEntryLine) && (sets.EntryType != Instant)) ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_SELECTED, true);
         if (sets.WasSelectedStopLossLine) ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_SELECTED, true);
         if ((sets.WasSelectedTakeProfitLine) && (!sets.TPLockedOnSL)) ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, true); // TP line should never be selected when TP is locked on SL.
-        if (sets.WasSelectedStopPriceLine) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
+        if ((sets.WasSelectedStopPriceLine) && (!DisableStopLimit) && (sets.EntryType == StopLimit)) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
         for (int i = 1; i < sets.TakeProfitsNumber; i++)
         {
             if (sets.WasSelectedAdditionalTakeProfitLine[i - 1]) ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_SELECTED, true);
@@ -4706,7 +4710,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
             // Create multiple TP lines.
             for (int i = 1; i < sets.TakeProfitsNumber; i++)
             {
-                ObjectCreate(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJ_HLINE, 0, TimeCurrent(), sets.TakeProfitLevel);
+                ObjectCreate(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJ_HLINE, 0, TimeCurrent(), sets.TP[i]);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_STYLE, takeprofit_line_style);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_COLOR, takeprofit_line_color);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_WIDTH, takeprofit_line_width);
@@ -4752,10 +4756,12 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
                 m_EdtReward1.Hide();
                 m_EdtReward2.Hide();
             }
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TPAdditionalLabel", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             for (int i = 1; i < sets.TakeProfitsNumber; i++)
             {
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TPAdditionalLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
             }
@@ -5793,6 +5799,8 @@ bool CPositionSizeCalculator::LoadSettingsFromDisk()
     {
         if (!FileIsExist(SETTINGS_LEGACY_PREFIX + m_FileName))
         {
+            string pgv = "QL-" + IntegerToString(ChartID()) + "-Parameters";
+            if (GlobalVariableCheck(pgv)) GlobalVariableDel(pgv);
             Print(TRANSLATION_MESSAGE_NO_SETTINGS_FILE_TO_LOAD);
             return false;
         }
@@ -6839,7 +6847,6 @@ void CPositionSizeCalculator::UpdateSpreadAdjustmentDisplay()
 void CPositionSizeCalculator::CheckAndRestoreLines()
 {
     bool RestoredSomething = false;
-    DummyObjectSelect("DummyObject2"); // Different name to not interfere with an already created dummy.
 
     if (ObjectFind(ChartID(), ObjectPrefix + "EntryLine") == -1)
     {
@@ -6893,6 +6900,11 @@ void CPositionSizeCalculator::CheckAndRestoreLines()
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTABLE, true);
             if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, true); // Only for new lines. Old lines retain their selected status unless default parameter value changed.
         }
+        else
+        {
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, false);
+        }
         RestoredSomething = true;
     }
 
@@ -6934,7 +6946,11 @@ void CPositionSizeCalculator::CheckAndRestoreLines()
     }
 
     // Put panel on top of the lines that were created later.
-    if (RestoredSomething) HideShowMaximize();
+    if (RestoredSomething)
+    {
+        DummyObjectSelect("DummyObject2"); // Different name to not interfere with an already created dummy.
+        HideShowMaximize();
+    }
 }
 
 // Deletes, creates, and selects a dummy chart object to avoid a rather strange MT5 glitch,
@@ -6944,6 +6960,9 @@ void CPositionSizeCalculator::DummyObjectSelect(string dummy_name = "DummyObject
 {
     ObjectDelete(0, ObjectPrefix + dummy_name);
     ObjectCreate(0, ObjectPrefix + dummy_name, OBJ_HLINE, 0, TimeCurrent(), 0);
+    ObjectSetInteger(ChartID(), ObjectPrefix + dummy_name, OBJPROP_HIDDEN, true);
+    ObjectSetInteger(ChartID(), ObjectPrefix + dummy_name, OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), ObjectPrefix + dummy_name, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
     ObjectSetInteger(ChartID(), ObjectPrefix + dummy_name, OBJPROP_SELECTED, true);
     ObjectSetInteger(ChartID(), ObjectPrefix + dummy_name, OBJPROP_COLOR, clrNONE);
 }

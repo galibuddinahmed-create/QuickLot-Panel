@@ -47,7 +47,9 @@ bool FixedRRTakeProfitLevel(double &level)
     for (int i = 0; i < 3; i++) // FutureRateAdjustment() depends on the TP price when the account currency is the symbol's base currency.
     {
         distance = profit_needed * TickSize / (UnitCost_reward * rate_adjustment);
-        double adjustment = FutureRateAdjustment(tEntryLevel + side * distance);
+        double probe = tEntryLevel + side * distance;
+        if (probe <= 0) return false;
+        double adjustment = FutureRateAdjustment(probe);
         if (adjustment <= 0) break;
         rate_adjustment = adjustment;
     }

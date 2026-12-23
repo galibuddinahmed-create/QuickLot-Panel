@@ -114,15 +114,21 @@ void RememberCommission()
         FileClose(fh);
     }
 
-    fh = FileOpen(QL_COMMISSION_FILE, FILE_WRITE | FILE_SHARE_READ | FILE_TXT);
+    string tmp_file = QL_COMMISSION_FILE + "." + IntegerToString(ChartID()) + ".tmp";
+    fh = FileOpen(tmp_file, FILE_WRITE | FILE_TXT);
     if (fh == INVALID_HANDLE)
     {
-        Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + QL_COMMISSION_FILE + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
+        Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + tmp_file + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
         return;
     }
     for (int i = 0; i < count; i++) FileWriteString(fh, lines[i] + "\r\n");
     FileWriteString(fh, key + "\t" + DoubleToString(sets.CommissionPerLot, 8) + "\t" + IntegerToString(sets.CommissionType) + "\r\n");
     FileClose(fh);
+    if (!FileMove(tmp_file, 0, QL_COMMISSION_FILE, FILE_REWRITE))
+    {
+        Print(TRANSLATION_MESSAGE_FAILED_TO_OPEN_FOR_WRITING + ": " + QL_COMMISSION_FILE + ". " + TRANSLATION_MESSAGE_ERROR + ": " + IntegerToString(GetLastError()));
+        FileDelete(tmp_file);
+    }
 }
 
 // Main tab's Commission field: the broker's commission (read-only) or the typed one (editable).

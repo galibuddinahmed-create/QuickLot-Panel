@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "2.01"
+#define VERSION "2.02"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -230,9 +230,10 @@ HotkeyDef Hotkeys[HK_COUNT];
 bool PanelEditActive = false; // True while one of the panel's edit fields is being typed in - hotkeys are ignored then.
 
 // Clean, minimal Instant Standby Mode (no pre-warm timer, no ZORDER hacks, no throttling).
-bool   QL_StandbyActive  = false;
-bool   QL_Initialized    = false;
-bool   QL_SuppressRedraw = false;
+bool   QL_StandbyActive     = false;
+bool   QL_Initialized       = false;
+bool   QL_PrevStandbyActive = false;
+bool   QL_SuppressRedraw    = false;
 string QL_HiddenObjs[];
 long   QL_HiddenTf[];
 
@@ -247,61 +248,41 @@ void QL_SetStateGv(const double val)
     GlobalVariableSet(gv, val);
 }
 
+void QL_SetLineBack(const long cid, const string name)
+{
+    if (ObjectFind(cid, name) >= 0)
+        ObjectSetInteger(cid, name, OBJPROP_BACK, true);
+}
+
+bool QL_SelectLine(const long cid, const string name)
+{
+    if (ObjectFind(cid, name) < 0) return false;
+    ObjectSetInteger(cid, name, OBJPROP_SELECTABLE, true);
+    ObjectSetInteger(cid, name, OBJPROP_SELECTED, true);
+    return true;
+}
+
 // Keeps QuickLot trade lines behind panels (OBJPROP_BACK=true) and draggable when DefaultLinesSelected=true
 // (also self-heals old saved settings files where WasSelectedStopLossLine became 0).
 void QL_EnsureLinesSelected()
 {
     long cid = ChartID();
-    if (ObjectFind(cid, ObjectPrefix + "StopLossLine") >= 0)
-        ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_BACK, true);
-    if (ObjectFind(cid, ObjectPrefix + "EntryLine") >= 0)
-        ObjectSetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_BACK, true);
-    if (ObjectFind(cid, ObjectPrefix + "TakeProfitLine") >= 0)
-        ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
-    if (!DisableStopLimit && ObjectFind(cid, ObjectPrefix + "StopPriceLine") >= 0)
-        ObjectSetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_BACK, true);
+    QL_SetLineBack(cid, ObjectPrefix + "StopLossLine");
+    QL_SetLineBack(cid, ObjectPrefix + "EntryLine");
+    QL_SetLineBack(cid, ObjectPrefix + "TakeProfitLine");
+    if (!DisableStopLimit) QL_SetLineBack(cid, ObjectPrefix + "StopPriceLine");
     for (int i = 1; i < sets.TakeProfitsNumber; i++)
-    {
-        string tp = ObjectPrefix + "TakeProfitLine" + IntegerToString(i);
-        if (ObjectFind(cid, tp) >= 0)
-            ObjectSetInteger(cid, tp, OBJPROP_BACK, true);
-    }
+        QL_SetLineBack(cid, ObjectPrefix + "TakeProfitLine" + IntegerToString(i));
 
     if (!DefaultLinesSelected) return;
-    if (ObjectFind(cid, ObjectPrefix + "StopLossLine") >= 0)
-    {
-        ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_SELECTABLE, true);
-        ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_SELECTED, true);
-        sets.WasSelectedStopLossLine = true;
-    }
-    if (sets.EntryType != Instant && ObjectFind(cid, ObjectPrefix + "EntryLine") >= 0)
-    {
-        ObjectSetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_SELECTABLE, true);
-        ObjectSetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_SELECTED, true);
-        sets.WasSelectedEntryLine = true;
-    }
-    if (!sets.TPLockedOnSL && ObjectFind(cid, ObjectPrefix + "TakeProfitLine") >= 0)
-    {
-        ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTABLE, true);
-        ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, true);
-        sets.WasSelectedTakeProfitLine = true;
-    }
-    if (sets.EntryType == StopLimit && !DisableStopLimit && ObjectFind(cid, ObjectPrefix + "StopPriceLine") >= 0)
-    {
-        ObjectSetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_SELECTABLE, true);
-        ObjectSetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
-        sets.WasSelectedStopPriceLine = true;
-    }
+    if (QL_SelectLine(cid, ObjectPrefix + "StopLossLine")) sets.WasSelectedStopLossLine = true;
+    if (sets.EntryType != Instant && QL_SelectLine(cid, ObjectPrefix + "EntryLine")) sets.WasSelectedEntryLine = true;
+    if (!sets.TPLockedOnSL && QL_SelectLine(cid, ObjectPrefix + "TakeProfitLine")) sets.WasSelectedTakeProfitLine = true;
+    if (sets.EntryType == StopLimit && !DisableStopLimit && QL_SelectLine(cid, ObjectPrefix + "StopPriceLine")) sets.WasSelectedStopPriceLine = true;
     for (int i = 1; i < sets.TakeProfitsNumber; i++)
     {
-        string tp = ObjectPrefix + "TakeProfitLine" + IntegerToString(i);
-        if (ObjectFind(cid, tp) >= 0)
-        {
-            ObjectSetInteger(cid, tp, OBJPROP_SELECTABLE, true);
-            ObjectSetInteger(cid, tp, OBJPROP_SELECTED, true);
-            if (i - 1 < ArraySize(sets.WasSelectedAdditionalTakeProfitLine))
-                sets.WasSelectedAdditionalTakeProfitLine[i - 1] = true;
-        }
+        if (QL_SelectLine(cid, ObjectPrefix + "TakeProfitLine" + IntegerToString(i)) && i - 1 < ArraySize(sets.WasSelectedAdditionalTakeProfitLine))
+            sets.WasSelectedAdditionalTakeProfitLine[i - 1] = true;
     }
 }
 
@@ -411,8 +392,8 @@ void QL_Wake(const int x, const int y)
     QL_SuppressRedraw = true;
     ExtDialog.ResetCloseButtonState();
     ExtDialog.RefreshCompactTheme();
-    ExtDialog.RefreshValues();
     QL_RestoreObjectsFromSleep();
+    ExtDialog.RefreshValues();
     QL_EnsureLinesSelected();
     QL_StandbyActive  = false;
     QL_SuppressRedraw = false;
@@ -424,19 +405,52 @@ void QL_Wake(const int x, const int y)
 
 int OnInit()
 {
-    if (StartHidden)
+    if (QL_StandbyEnabled())
     {
-        if (DeinitializationReason == REASON_CHARTCHANGE && QL_StandbyActive && (!QL_Initialized || OldSymbol == _Symbol))
+        bool stay_asleep = false;
+        if (DeinitializationReason == REASON_CHARTCHANGE)
         {
-            QL_SetStateGv(0.0);
-            return INIT_SUCCEEDED;
+            if (QL_StandbyActive)
+            {
+                stay_asleep = true;
+                if (OldSymbol != _Symbol)
+                {
+                    if (QL_Initialized && CheckPointer(ExtDialog) == POINTER_DYNAMIC)
+                    {
+                        if (SymbolChange == SYMBOL_CHART_CHANGE_EACH_OWN)
+                            ExtDialog.SaveSettingsOnDisk(OldSymbol);
+                        ExtDialog.Destroy();
+                        delete ExtDialog;
+                        ExtDialog = NULL;
+                    }
+                    ObjectsDeleteAll(0, ObjectPrefix, -1, OBJ_HLINE);
+                    ObjectsDeleteAll(0, ObjectPrefix, -1, OBJ_LABEL);
+                    ArrayResize(QL_HiddenObjs, 0);
+                    ArrayResize(QL_HiddenTf, 0);
+                    QL_Initialized = false;
+                    OldSymbol = _Symbol;
+                }
+            }
         }
-        if (DeinitializationReason != REASON_CHARTCHANGE)
+        else if (DeinitializationReason == REASON_PARAMETERS || DeinitializationReason == REASON_TEMPLATE)
+        {
+            if (QL_PrevStandbyActive)
+                stay_asleep = true;
+        }
+        else if (StartHidden)
+        {
+            stay_asleep = true;
+        }
+
+        if (stay_asleep)
         {
             QL_StandbyActive = true;
-            QL_Initialized   = false;
-            ArrayResize(QL_HiddenObjs, 0);
-            ArrayResize(QL_HiddenTf, 0);
+            if (DeinitializationReason != REASON_CHARTCHANGE)
+            {
+                QL_Initialized = false;
+                ArrayResize(QL_HiddenObjs, 0);
+                ArrayResize(QL_HiddenTf, 0);
+            }
             QL_SetStateGv(0.0);
             return INIT_SUCCEEDED;
         }
@@ -694,13 +708,6 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
             Dont_Move_the_Panel_to_Default_Corner_X_Y = false;
         }
         ExtDialog.IniFileLoad();
-        if (wake_x >= 0 && wake_y >= 0)
-        {
-            ExtDialog.remember_left = wake_x;
-            ExtDialog.remember_top  = wake_y;
-            ExtDialog.Move(wake_x, wake_y);
-            ExtDialog.FixatePanelPosition();
-        }
 
         // If a hotkey is given, break up the string to check for hotkey presses in OnChartEvent().
         SetupHotkey(TradeHotKey,                Hotkeys[HK_Trade]);
@@ -935,11 +942,17 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
 
 void OnDeinit(const int reason)
 {
+    QL_PrevStandbyActive = QL_StandbyActive;
     if (reason != REASON_CHARTCHANGE)
     {
         string gv = QL_StandbyGvName();
         if (GlobalVariableCheck(gv)) GlobalVariableDel(gv);
         QL_StandbyActive = false;
+    }
+    if ((reason == REASON_REMOVE) || (reason == REASON_CLOSE) || (reason == REASON_PROGRAM))
+    {
+        string pgv = "QL-" + IntegerToString(ChartID()) + "-Parameters";
+        if (GlobalVariableCheck(pgv)) GlobalVariableDel(pgv);
     }
     if (!QL_Initialized)
     {
@@ -955,7 +968,7 @@ void OnDeinit(const int reason)
 
     if (reason == REASON_TEMPLATE) sets.TemplateChanged = true; // Will be used to select lines according to the DefaultLinesSelected input parameter.
 
-    if ((reason == REASON_CLOSE) || (reason == REASON_REMOVE) || (reason == REASON_CHARTCLOSE) || (reason == REASON_PROGRAM) || (QL_StandbyEnabled() && (reason == REASON_PARAMETERS || reason == REASON_TEMPLATE)))
+    if ((reason == REASON_CLOSE) || (reason == REASON_REMOVE) || (reason == REASON_CHARTCLOSE) || (reason == REASON_PROGRAM) || (QL_PrevStandbyActive && (reason == REASON_PARAMETERS || reason == REASON_TEMPLATE)))
     {
         if (!DoNotDeleteLinesLabels) ObjectsDeleteAll(0, ObjectPrefix); // Delete all lines if platform was closed or re-entering standby.
         if ((reason == REASON_REMOVE) || (reason == REASON_PROGRAM))
@@ -966,9 +979,9 @@ void OnDeinit(const int reason)
     }
     
     // It is deinitialization due to input parameters change - save current parameters values (that are also changed via panel) to global variables.
-    if (reason == REASON_PARAMETERS) GlobalVariableSet("QL-" + IntegerToString(ChartID()) + "-Parameters", 1);
+    if ((reason == REASON_PARAMETERS) && (!QL_PrevStandbyActive)) GlobalVariableSet("QL-" + IntegerToString(ChartID()) + "-Parameters", 1);
 
-    if ((!QL_StandbyActive) && (reason != REASON_CHARTCHANGE) && (reason != REASON_REMOVE) && (reason != REASON_PROGRAM))
+    if ((!QL_PrevStandbyActive) && (reason != REASON_CHARTCHANGE) && (reason != REASON_REMOVE) && (reason != REASON_PROGRAM))
     {
         ExtDialog.SaveSettingsOnDisk();
         ExtDialog.IniFileSave();
@@ -1159,6 +1172,7 @@ void OnChartEvent(const int id,
 
     if (id == CHARTEVENT_CLICK) // Avoid "sticking" of xxxLineIsBeingMoved variables.
     {
+        QL_MouseLeftDown = false;
         StopLossLineIsBeingMoved = false;
         StopPriceLineIsBeingMoved = false;
         ArrayInitialize(TakeProfitLineIsBeingMoved, false);
