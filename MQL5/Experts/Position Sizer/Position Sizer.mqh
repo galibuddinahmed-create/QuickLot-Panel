@@ -102,6 +102,7 @@ public:
     }
     void             SetCloseButtonTooltip(const string tip) { ObjectSetString(m_chart_id, m_name + "Close", OBJPROP_TOOLTIP, tip); }
     void             ResetCloseButtonState() { ObjectSetInteger(m_chart_id, m_name + "Close", OBJPROP_STATE, false); }
+    bool             CompactDarkState() const { return m_CmpIsDark; }
     void             ResetEditFlagsForSleep()
     {
         m_CmpEdtEntry.PropFlags(0);
@@ -120,7 +121,7 @@ public:
     virtual void     UpdateTradingTPShareEdit(int i);
     virtual void     ProcessAdditionalTPButtonsIncrease(int i);
     virtual void     ProcessAdditionalTPButtonsDecrease(int i);
-    virtual void     CheckAndRestoreLines();
+    virtual bool     CheckAndRestoreLines();
     virtual void     DummyObjectSelect(string dummy_name);
     virtual bool     IsMinimized() {return m_minimized;}
     string           PanelId() {return m_name;} // For Strategy Tester support.
@@ -6791,7 +6792,7 @@ void CPositionSizeCalculator::UpdateSpreadAdjustmentDisplay()
 }
 
 // Check if all required lines exist and restore them if they have been accidentally deleted.
-void CPositionSizeCalculator::CheckAndRestoreLines()
+bool CPositionSizeCalculator::CheckAndRestoreLines()
 {
     bool RestoredSomething = false;
     DummyObjectSelect("DummyObject2"); // Different name to not interfere with an already created dummy.
@@ -6885,6 +6886,7 @@ void CPositionSizeCalculator::CheckAndRestoreLines()
 
     // Put panel on top of the lines that were created later.
     if (RestoredSomething) HideShowMaximize();
+    return RestoredSomething;
 }
 
 // Deletes, creates, and selects a dummy chart object to avoid a rather strange MT5 glitch,

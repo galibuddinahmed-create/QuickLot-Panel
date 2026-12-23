@@ -845,7 +845,7 @@ void CPositionSizeCalculator::RefreshCompactTheme()
     if (IsCompactDark() == m_CmpIsDark) return;
     ApplyViewColors();
     DisplayCompactValues();
-    ChartRedraw();
+    if (!QL_ShouldSuppressRedraw()) ChartRedraw();
 }
 
 // Clicking on an edit starts its editing process - its value should not be updated from elsewhere until editing ends.

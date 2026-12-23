@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.31"
+#define VERSION "1.33"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -208,6 +208,7 @@ input(name=INPUT_DESCRIPTION_TradeButtonColor) color TradeButtonColor = CONTROLS
 input(name=INPUT_DESCRIPTION_DoNotDeleteLinesLabels) bool DoNotDeleteLinesLabels = false; // Do Not Delete Lines/Labels on deinitialization?
 input(name=INPUT_DESCRIPTION_ConvertToPendingIfMaxMinEntrySLFails) bool ConvertToPendingIfMaxMinEntrySLFails = false; // Convert instant to pending if Max/Min Entry/SL distance fails?
 input bool StartHidden = false; // StartHidden: Load in zero-CPU standby until toggled by SesChart.
+input bool StandbyMode = false; // StandbyMode: Boot awake in standby-capable mode (× hides instead of removing).
 
 CPositionSizeCalculator* ExtDialog;
 
@@ -232,12 +233,209 @@ bool   QL_StandbyActive  = false;
 bool   QL_Initialized    = false;
 bool   QL_SuppressRedraw = false;
 bool   QL_ResetPrevOnTop = false;
+bool   QL_PrewarmPending = false;
+bool   QL_ZOrderApplied  = false;
+bool   QL_ShownOnce      = false;
+bool   QL_PositionedByWake = false;
 string QL_HiddenObjs[];
 long   QL_HiddenTf[];
+string QL_OwnedObjs[];
+int    QL_OwnedScanTotal = -1;
+
+struct QLRedrawState
+{
+    bool   valid;
+    double bid;
+    double ask;
+    double entry;
+    double sl;
+    double tp;
+    double stopPrice;
+    double tpExtraHash;
+    double balance;
+    double equity;
+    int    posCount;
+    int    ordersCount;
+    long   spread;
+    bool   isDark;
+    int    panelX;
+    int    panelY;
+    int    panelW;
+    int    panelH;
+    int    chartW;
+    int    chartH;
+};
+QLRedrawState QL_LastRedraw;
+
+bool QL_StandbyEnabled()
+{
+    return (StartHidden || StandbyMode);
+}
 
 bool QL_ShouldSuppressRedraw()
 {
     return QL_SuppressRedraw;
+}
+
+bool QL_RedrawStateChanged(const bool update)
+{
+    QLRedrawState cur;
+    cur.valid       = true;
+    cur.bid         = SymbolInfoDouble(SymbolForTrading, SYMBOL_BID);
+    cur.ask         = SymbolInfoDouble(SymbolForTrading, SYMBOL_ASK);
+    cur.entry       = ObjectGetDouble(0, ObjectPrefix + "EntryLine", OBJPROP_PRICE, 0);
+    cur.sl          = ObjectGetDouble(0, ObjectPrefix + "StopLossLine", OBJPROP_PRICE, 0);
+    cur.tp          = ObjectGetDouble(0, ObjectPrefix + "TakeProfitLine", OBJPROP_PRICE, 0);
+    cur.stopPrice   = DisableStopLimit ? 0.0 : ObjectGetDouble(0, ObjectPrefix + "StopPriceLine", OBJPROP_PRICE, 0);
+    cur.tpExtraHash = 0.0;
+    for (int i = 1; i < sets.TakeProfitsNumber; i++)
+    {
+        cur.tpExtraHash += ObjectGetDouble(0, ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_PRICE, 0) * (double)(i + 1);
+    }
+    cur.balance     = AccountInfoDouble(ACCOUNT_BALANCE);
+    cur.equity      = AccountInfoDouble(ACCOUNT_EQUITY);
+    cur.posCount    = PositionsTotal();
+    cur.ordersCount = OrdersTotal();
+    cur.spread      = SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD);
+    cur.isDark      = (sets.SelectedTab == CompactTab && CheckPointer(ExtDialog) == POINTER_DYNAMIC)
+                      ? ExtDialog.CompactDarkState()
+                      : DetectedColorMode;
+    if (CheckPointer(ExtDialog) == POINTER_DYNAMIC)
+    {
+        cur.panelX = ExtDialog.Left();
+        cur.panelY = ExtDialog.Top();
+        cur.panelW = ExtDialog.Width();
+        cur.panelH = ExtDialog.Height();
+    }
+    else
+    {
+        cur.panelX = 0; cur.panelY = 0; cur.panelW = 0; cur.panelH = 0;
+    }
+    cur.chartW = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+    cur.chartH = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
+
+    bool changed = (!QL_LastRedraw.valid ||
+                    cur.bid         != QL_LastRedraw.bid ||
+                    cur.ask         != QL_LastRedraw.ask ||
+                    cur.entry       != QL_LastRedraw.entry ||
+                    cur.sl          != QL_LastRedraw.sl ||
+                    cur.tp          != QL_LastRedraw.tp ||
+                    cur.stopPrice   != QL_LastRedraw.stopPrice ||
+                    cur.tpExtraHash != QL_LastRedraw.tpExtraHash ||
+                    cur.balance     != QL_LastRedraw.balance ||
+                    cur.equity      != QL_LastRedraw.equity ||
+                    cur.posCount    != QL_LastRedraw.posCount ||
+                    cur.ordersCount != QL_LastRedraw.ordersCount ||
+                    cur.spread      != QL_LastRedraw.spread ||
+                    cur.isDark      != QL_LastRedraw.isDark ||
+                    cur.panelX      != QL_LastRedraw.panelX ||
+                    cur.panelY      != QL_LastRedraw.panelY ||
+                    cur.panelW      != QL_LastRedraw.panelW ||
+                    cur.panelH      != QL_LastRedraw.panelH ||
+                    cur.chartW      != QL_LastRedraw.chartW ||
+                    cur.chartH      != QL_LastRedraw.chartH);
+    if (update) QL_LastRedraw = cur;
+    return changed;
+}
+
+void QL_MarkRedrawState()
+{
+    QL_RedrawStateChanged(true);
+}
+
+bool QL_IsOwnedObjectName(const string name, const string dlgPrefix, const int dlgLen, const int pfxLen)
+{
+    return ((dlgLen > 0 && StringFind(name, dlgPrefix) == 0) ||
+            (pfxLen > 0 && StringFind(name, ObjectPrefix) == 0));
+}
+
+void QL_TrackOwnedObj(const string name)
+{
+    int n = ArraySize(QL_OwnedObjs);
+    for (int i = 0; i < n; i++)
+    {
+        if (QL_OwnedObjs[i] == name) return;
+    }
+    ArrayResize(QL_OwnedObjs, n + 1, 64);
+    QL_OwnedObjs[n] = name;
+}
+
+void QL_SyncPositionObjsToCache()
+{
+    int posTotal = PositionsTotal();
+    for (int i = 0; i < posTotal; i++)
+    {
+        ulong ticket = PositionGetTicket(i);
+        if (ticket == 0) continue;
+        string tStr = IntegerToString((long)ticket);
+        string lineName = ObjectPrefix + QL_POS_LINE + tStr;
+        string textName = ObjectPrefix + QL_POS_TEXT + tStr;
+        if (ObjectFind(0, lineName) >= 0) QL_TrackOwnedObj(lineName);
+        if (ObjectFind(0, textName) >= 0) QL_TrackOwnedObj(textName);
+    }
+}
+
+void QL_RebuildOwnedObjCache()
+{
+    ArrayResize(QL_OwnedObjs, 0);
+    string dlgPrefix = (CheckPointer(ExtDialog) == POINTER_DYNAMIC) ? ExtDialog.Name() : "";
+    int dlgLen = StringLen(dlgPrefix);
+    int pfxLen = StringLen(ObjectPrefix);
+    int total = ObjectsTotal(0, -1, -1);
+    int count = 0;
+    for (int i = 0; i < total; i++)
+    {
+        string name = ObjectName(0, i, -1, -1);
+        if (!QL_IsOwnedObjectName(name, dlgPrefix, dlgLen, pfxLen)) continue;
+        ArrayResize(QL_OwnedObjs, count + 1, 256);
+        QL_OwnedObjs[count++] = name;
+    }
+    QL_OwnedScanTotal = total;
+}
+
+void QL_ApplyZOrder()
+{
+    if (CheckPointer(ExtDialog) != POINTER_DYNAMIC) return;
+    string dlgPrefix = ExtDialog.Name();
+    int dlgLen = StringLen(dlgPrefix);
+    if (dlgLen <= 0) return;
+
+    QL_RebuildOwnedObjCache();
+    int total = ArraySize(QL_OwnedObjs);
+    int updated = 0;
+    for (int i = 0; i < total; i++)
+    {
+        string name = QL_OwnedObjs[i];
+        if (StringFind(name, dlgPrefix) != 0) continue;
+        if (ObjectFind(0, name) < 0) continue;
+        long type = ObjectGetInteger(0, name, OBJPROP_TYPE);
+        long z = 20;
+        if (name == dlgPrefix + "Caption" ||
+            name == dlgPrefix + "Close" ||
+            name == dlgPrefix + "MinMax" ||
+            type == OBJ_BUTTON)
+        {
+            z = 25;
+        }
+        else if (type == OBJ_EDIT || type == OBJ_BITMAP_LABEL)
+        {
+            z = 22;
+        }
+        else if (type == OBJ_LABEL)
+        {
+            z = 18;
+        }
+        else if (name == dlgPrefix + "Back" ||
+                 name == dlgPrefix + "ClientBack" ||
+                 name == dlgPrefix + "Border" ||
+                 type == OBJ_RECTANGLE_LABEL)
+        {
+            z = 15;
+        }
+        ObjectSetInteger(0, name, OBJPROP_ZORDER, z);
+        updated++;
+    }
+    QL_ZOrderApplied = (updated > 0);
 }
 
 string QL_StandbyGvName()
@@ -250,6 +448,30 @@ void QL_SetStateGv(const double val)
     string gv = QL_StandbyGvName();
     GlobalVariableTemp(gv);
     GlobalVariableSet(gv, val);
+}
+
+void QL_MoveToWakePos(const int wake_x, const int wake_y)
+{
+    if (CheckPointer(ExtDialog) != POINTER_DYNAMIC) return;
+    if (wake_x < 0 || wake_y < 0) return;
+    int cw = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+    int ch = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
+    int pw = ExtDialog.Width();
+    int ph = ExtDialog.Height();
+    int wx = MathMax(0, wake_x);
+    int wy = MathMax(0, wake_y);
+    if (cw > pw && wx + pw > cw) wx = cw - pw;
+    if (ch > ph && wy + ph > ch)
+    {
+        // On short charts where bottom would clip, only pull upward enough to fit;
+        // never pull above y=0 (and when ch <= ph, keep top visible at wy).
+        int clampedY = MathMax(0, ch - ph);
+        if (clampedY < wy) wy = clampedY;
+    }
+    ExtDialog.remember_left = wx;
+    ExtDialog.remember_top  = wy;
+    ExtDialog.Move(wx, wy);
+    ExtDialog.FixatePanelPosition();
 }
 
 void QL_ClampPanelToChart()
@@ -267,6 +489,8 @@ void QL_ClampPanelToChart()
     if (ch > ph && ny + ph > ch) ny = ch - ph;
     if (nx != curX || ny != curY)
     {
+        ExtDialog.remember_left = nx;
+        ExtDialog.remember_top  = ny;
         ExtDialog.Move(nx, ny);
         ExtDialog.FixatePanelPosition();
     }
@@ -291,16 +515,14 @@ void QL_HideObjectsForSleep()
 {
     ArrayResize(QL_HiddenObjs, 0);
     ArrayResize(QL_HiddenTf, 0);
-    string dlgPrefix = (CheckPointer(ExtDialog) == POINTER_DYNAMIC) ? ExtDialog.Name() : "";
-    int dlgLen = StringLen(dlgPrefix);
-    int pfxLen = StringLen(ObjectPrefix);
-    int total = ObjectsTotal(0, -1, -1);
-    for (int i = 0; i < total; i++)
+    // Sleep is rare/user-triggered: scan directly so newly created TP/SL/StopPrice/BE/PosTP
+    // objects are never missed even when unrelated objects were deleted, and prune QL_OwnedObjs[].
+    QL_RebuildOwnedObjCache();
+    int ownedCount = ArraySize(QL_OwnedObjs);
+    for (int i = 0; i < ownedCount; i++)
     {
-        string name = ObjectName(0, i, -1, -1);
-        bool match = ((dlgLen > 0 && StringFind(name, dlgPrefix) == 0) ||
-                      (pfxLen > 0 && StringFind(name, ObjectPrefix) == 0));
-        if (!match) continue;
+        string name = QL_OwnedObjs[i];
+        if (ObjectFind(0, name) < 0) continue;
         long tf = ObjectGetInteger(0, name, OBJPROP_TIMEFRAMES);
         if (tf == OBJ_NO_PERIODS) continue;
         int n = ArraySize(QL_HiddenObjs);
@@ -344,21 +566,28 @@ void QL_Sleep()
 
 bool QL_OnCloseButton()
 {
-    if (!StartHidden) return false;
+    if (!QL_StandbyEnabled()) return false;
     QL_Sleep();
     return true;
 }
 
 void QL_Wake(const int x, const int y)
 {
+    if (QL_PrewarmPending)
+    {
+        QL_PrewarmPending = false;
+        EventKillTimer();
+    }
     if (!QL_StandbyActive) return;
     if (!QL_Initialized)
     {
         QL_StandbyActive  = false;
         QL_SuppressRedraw = true;
+        DeinitializationReason = -1; // Ensure QL_FinishInit creates ExtDialog even after a TF switch while uninitialized.
         int rc = QL_FinishInit(x, y);
         if (rc != INIT_SUCCEEDED)
         {
+            EventKillTimer();
             QL_SuppressRedraw = false;
             QL_StandbyActive  = true;
             QL_SetStateGv(0.0);
@@ -366,15 +595,19 @@ void QL_Wake(const int x, const int y)
             return;
         }
         QL_Initialized = true;
+        QL_PositionedByWake = (x >= 0 && y >= 0);
         ExtDialog.SetCloseButtonTooltip("Hide");
         ExtDialog.ResetCloseButtonState();
+        QL_ApplyZOrder();
         ExtDialog.RefreshCompactTheme();
         ExtDialog.RefreshValues();
         QL_ClampPanelToChart();
         ExtDialog.HideShowMaximize();
-        QL_SuppressRedraw = false;
+        QL_ShownOnce = true;
         QL_ResetPrevOnTop = true;
         QL_SetStateGv(1.0);
+        QL_MarkRedrawState();
+        QL_SuppressRedraw = false;
         ChartRedraw(0);
         return;
     }
@@ -383,24 +616,40 @@ void QL_Wake(const int x, const int y)
     ExtDialog.ResetCloseButtonState();
     ExtDialog.RefreshCompactTheme();
     ExtDialog.RefreshValues();
-    QL_RestoreObjectsFromSleep();
+    if (x >= 0 && y >= 0 && !QL_PositionedByWake)
+    {
+        QL_MoveToWakePos(x, y);
+        QL_PositionedByWake = true;
+    }
     QL_ClampPanelToChart();
+    QL_RestoreObjectsFromSleep();
+    if (!QL_ZOrderApplied || !QL_ShownOnce)
+    {
+        QL_ApplyZOrder();
+        ExtDialog.HideShowMaximize();
+        QL_ShownOnce = true;
+    }
     QL_StandbyActive  = false;
-    QL_SuppressRedraw = false;
     QL_ResetPrevOnTop = true;
     if (!(bool)MQLInfoInteger(MQL_VISUAL_MODE)) EventSetTimer(1);
-    ExtDialog.HideShowMaximize();
     QL_SetStateGv(1.0);
+    QL_MarkRedrawState();
+    QL_SuppressRedraw = false;
     ChartRedraw(0);
 }
 
 int OnInit()
 {
-    if (StartHidden)
+    if (QL_StandbyEnabled())
     {
         if (DeinitializationReason == REASON_CHARTCHANGE && QL_StandbyActive && (!QL_Initialized || OldSymbol == _Symbol))
         {
             QL_SetStateGv(0.0);
+            if (!QL_Initialized && ChartGetInteger(0, CHART_BRING_TO_TOP) && !(bool)MQLInfoInteger(MQL_VISUAL_MODE))
+            {
+                QL_PrewarmPending = true;
+                EventSetMillisecondTimer(250);
+            }
             return INIT_SUCCEEDED;
         }
         if (DeinitializationReason == REASON_CHARTCHANGE && QL_StandbyActive && QL_Initialized && OldSymbol != _Symbol)
@@ -410,21 +659,37 @@ int OnInit()
             int rcSym = QL_FinishInit(-1, -1);
             if (rcSym != INIT_SUCCEEDED)
             {
+                EventKillTimer();
+                QL_StandbyActive  = true;
                 QL_SuppressRedraw = false;
                 return rcSym;
             }
             QL_Initialized = true;
+            QL_ShownOnce   = false;
+            QL_ApplyZOrder();
             QL_Sleep();
             QL_SuppressRedraw = false;
             return INIT_SUCCEEDED;
         }
-        if (DeinitializationReason != REASON_CHARTCHANGE)
+        if (StartHidden && DeinitializationReason != REASON_CHARTCHANGE)
         {
-            QL_StandbyActive = true;
-            QL_Initialized   = false;
+            QL_StandbyActive    = true;
+            QL_Initialized      = false;
+            QL_ZOrderApplied    = false;
+            QL_ShownOnce        = false;
+            QL_PrewarmPending   = false;
+            QL_PositionedByWake = false;
+            ArrayResize(QL_OwnedObjs, 0);
+            QL_OwnedScanTotal = -1;
             ArrayResize(QL_HiddenObjs, 0);
             ArrayResize(QL_HiddenTf, 0);
+            QL_LastRedraw.valid = false;
             QL_SetStateGv(0.0);
+            if (ChartGetInteger(0, CHART_BRING_TO_TOP) && !(bool)MQLInfoInteger(MQL_VISUAL_MODE))
+            {
+                QL_PrewarmPending = true;
+                EventSetMillisecondTimer(250);
+            }
             return INIT_SUCCEEDED;
         }
     }
@@ -434,11 +699,14 @@ int OnInit()
     {
         QL_Initialized   = true;
         QL_StandbyActive = false;
-        if (StartHidden)
+        QL_ShownOnce     = true;
+        QL_ApplyZOrder();
+        if (QL_StandbyEnabled())
         {
             ExtDialog.SetCloseButtonTooltip("Hide");
             QL_SetStateGv(1.0);
         }
+        QL_MarkRedrawState();
     }
     return rc;
 }
@@ -753,16 +1021,7 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
     if (!QL_SuppressRedraw) ExtDialog.HideShowMaximize();
     if (wake_x >= 0 && wake_y >= 0)
     {
-        int cw = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
-        int ch = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
-        int pw = ExtDialog.Width();
-        int ph = ExtDialog.Height();
-        int wx = MathMax(0, wake_x);
-        int wy = MathMax(0, wake_y);
-        if (cw > pw && wx + pw > cw) wx = cw - pw;
-        if (ch > ph && wy + ph > ch) wy = ch - ph;
-        ExtDialog.Move(wx, wy);
-        ExtDialog.FixatePanelPosition();
+        QL_MoveToWakePos(wake_x, wake_y);
     }
     else if (!Dont_Move_the_Panel_to_Default_Corner_X_Y)
     {
@@ -910,10 +1169,18 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
 
 void OnDeinit(const int reason)
 {
+    QL_PrewarmPending = false;
     if (reason != REASON_CHARTCHANGE)
     {
         string gv = QL_StandbyGvName();
         if (GlobalVariableCheck(gv)) GlobalVariableDel(gv);
+        ArrayResize(QL_OwnedObjs, 0);
+        QL_OwnedScanTotal   = -1;
+        QL_ZOrderApplied    = false;
+        QL_ShownOnce        = false;
+        QL_StandbyActive    = false;
+        QL_PositionedByWake = false;
+        QL_LastRedraw.valid = false;
     }
     if (!QL_Initialized)
     {
@@ -929,7 +1196,7 @@ void OnDeinit(const int reason)
 
     if (reason == REASON_TEMPLATE) sets.TemplateChanged = true; // Will be used to select lines according to the DefaultLinesSelected input parameter.
 
-    if ((reason == REASON_CLOSE) || (reason == REASON_REMOVE) || (reason == REASON_CHARTCLOSE) || (reason == REASON_PROGRAM) || (StartHidden && (reason == REASON_PARAMETERS || reason == REASON_TEMPLATE)))
+    if ((reason == REASON_CLOSE) || (reason == REASON_REMOVE) || (reason == REASON_CHARTCLOSE) || (reason == REASON_PROGRAM) || (QL_StandbyEnabled() && (reason == REASON_PARAMETERS || reason == REASON_TEMPLATE)))
     {
         if (!DoNotDeleteLinesLabels) ObjectsDeleteAll(0, ObjectPrefix); // Delete all lines if platform was closed or re-entering standby.
         if ((reason == REASON_REMOVE) || (reason == REASON_PROGRAM))
@@ -1230,12 +1497,14 @@ void OnChartEvent(const int id,
         else if (HotkeyPressed(Hotkeys[HK_SwitchOrderType], key))
         {
             ExtDialog.OnClickBtnOrderType();
+            QL_MarkRedrawState();
             ChartRedraw();
         }
         // Hide/Show lines:
         else if (HotkeyPressed(Hotkeys[HK_SwitchHideShowLines], key))
         {
             ExtDialog.OnClickBtnLines();
+            QL_MarkRedrawState();
             ChartRedraw();
         }  
         // Trade:
@@ -1258,6 +1527,7 @@ void OnChartEvent(const int id,
                 ObjectSetDouble(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_PRICE, price);
                 if ((sets.SLDistanceInPoints) || (ShowATROptions)) ExtDialog.UpdateFixedSL();
                 ExtDialog.RefreshValues();
+                QL_MarkRedrawState();
                 ChartRedraw();
             }
         }
@@ -1313,6 +1583,7 @@ void OnChartEvent(const int id,
                     ExtDialog.OnClickBtnOrderType(); // Includes RefreshValues().
                 }
                 else ExtDialog.RefreshValues();
+                QL_MarkRedrawState();
                 ChartRedraw();
             }
         }
@@ -1372,7 +1643,11 @@ void OnChartEvent(const int id,
     if (id != CHARTEVENT_CHART_CHANGE)
     {
         ExtDialog.OnEvent(id, lparam, dparam, sparam);
-        if (id >= CHARTEVENT_CUSTOM) ChartRedraw();
+        if (id >= CHARTEVENT_CUSTOM)
+        {
+            QL_MarkRedrawState();
+            ChartRedraw();
+        }
     }
 
     // Recalculate on chart changes, clicks, and certain object dragging.
@@ -1418,8 +1693,10 @@ void OnChartEvent(const int id,
             prev_chart_on_top = (bool)ChartGetInteger(ChartID(), CHART_BRING_TO_TOP);
             QL_ResetPrevOnTop = false;
         }
+        bool chart_on_top = (bool)ChartGetInteger(ChartID(), CHART_BRING_TO_TOP);
+        bool moved_panel = false;
         // If this is an active chart, make sure the panel is visible (not behind the chart's borders). For inactive chart, this will work poorly, because inactive charts get minimized by MetaTrader.
-        if (ChartGetInteger(ChartID(), CHART_BRING_TO_TOP))
+        if (chart_on_top)
         {
             int cur_left = ExtDialog.Left();
             int cur_top  = ExtDialog.Top();
@@ -1435,13 +1712,19 @@ void OnChartEvent(const int id,
             {
                 ExtDialog.Move(new_left, new_top);
                 ExtDialog.FixatePanelPosition();
+                moved_panel = true;
             }
             // If chart was brought on top, refresh values to move labels.
             if ((prev_chart_on_top == false) && ((ShowMainLineLabels) || (ShowAdditionalEntryLabel) || (ShowAdditionalTPLabel) || (ShowAdditionalSLLabel))) ExtDialog.RefreshValues();
         }
+        bool came_to_top = (!prev_chart_on_top && chart_on_top);
         // Remember if the chart is on top or is minimized.
-        prev_chart_on_top = ChartGetInteger(ChartID(), CHART_BRING_TO_TOP);
-        ChartRedraw();
+        prev_chart_on_top = chart_on_top;
+        if (id != CHARTEVENT_CHART_CHANGE || came_to_top || moved_panel || QL_RedrawStateChanged(false))
+        {
+            QL_MarkRedrawState();
+            ChartRedraw();
+        }
     }
 }
 
@@ -1452,6 +1735,7 @@ void OnTrade()
 {
     if (QL_StandbyActive) return;
     ExtDialog.RefreshValues();
+    QL_MarkRedrawState();
     ChartRedraw();
 }
 
@@ -1460,16 +1744,66 @@ void OnTrade()
 //+------------------------------------------------------------------+
 void OnTimer()
 {
+    if (QL_PrewarmPending)
+    {
+        if (QL_StandbyActive && !QL_Initialized)
+        {
+            EventKillTimer();
+            QL_PrewarmPending = false;
+            if (ChartGetInteger(0, CHART_BRING_TO_TOP))
+            {
+                QL_SuppressRedraw = true;
+                QL_StandbyActive  = false;
+                DeinitializationReason = -1; // Ensure QL_FinishInit creates ExtDialog even after a TF switch while uninitialized.
+                int rc = QL_FinishInit(-1, -1);
+                if (rc == INIT_SUCCEEDED)
+                {
+                    QL_Initialized      = true;
+                    QL_PositionedByWake = false; // Pre-warm ran at (-1, -1); let first QL_Wake(x, y) place below SesChart card.
+                    QL_ShownOnce        = false; // HideShowMaximize() was deferred while suppressed; run on first wake.
+                    ExtDialog.SetCloseButtonTooltip("Hide");
+                    ExtDialog.ResetCloseButtonState();
+                    QL_ApplyZOrder();
+                    QL_HideObjectsForSleep();
+                    EventKillTimer(); // QL_FinishInit() armed EventSetTimer(1) — keep pre-warmed standby at zero CPU.
+                    QL_StandbyActive = true;
+                    QL_SetStateGv(0.0);
+                }
+                else
+                {
+                    EventKillTimer();
+                    QL_StandbyActive = true;
+                    QL_SetStateGv(0.0);
+                    Print("QuickLot Panel: pre-warm init failed (", rc, ")");
+                }
+                QL_SuppressRedraw = false;
+            }
+        }
+        else
+        {
+            EventKillTimer();
+            QL_PrewarmPending = false;
+        }
+        return;
+    }
     if (QL_StandbyActive) return;
     /**
      * Release resource 50ms to prevent freeze
      * when change symbols or close Position Sizer
      * */
     if (GetTickCount64() - LastRecalculationTime < 50) return; 
-    ExtDialog.CheckAndRestoreLines(); // Check if any lines should be restored.
-    if (GetTickCount64() - LastRecalculationTime < 1000) return; // Do not recalculate on timer if less than 1 second passed.
+    bool restored = ExtDialog.CheckAndRestoreLines(); // Check if any lines should be restored.
+    if (GetTickCount64() - LastRecalculationTime < 1000)
+    {
+        if (restored) { QL_MarkRedrawState(); ChartRedraw(); }
+        return; // Do not recalculate on timer if less than 1 second passed.
+    }
     ExtDialog.RefreshValues();
-    ChartRedraw();
+    if (restored || QL_RedrawStateChanged(true))
+    {
+        QL_MarkRedrawState();
+        ChartRedraw();
+    }
 }
 
 // true = dark mode
