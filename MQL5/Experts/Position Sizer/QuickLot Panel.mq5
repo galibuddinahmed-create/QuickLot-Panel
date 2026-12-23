@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.35"
+#define VERSION "1.36"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -393,6 +393,56 @@ void QL_RebuildOwnedObjCache()
     QL_OwnedScanTotal = total;
 }
 
+void QL_ApplyZOrderPass(const int pass, const string dlgPrefix, const int total, int &updated)
+{
+    for (int i = 0; i < total; i++)
+    {
+        string name = QL_OwnedObjs[i];
+        if (StringFind(name, dlgPrefix) != 0) continue;
+        if (ObjectFind(0, name) < 0) continue;
+        long type = ObjectGetInteger(0, name, OBJPROP_TYPE);
+        int objPass = 1;
+        long z = 16;
+        if (name == dlgPrefix + "Back" ||
+            name == dlgPrefix + "ClientBack" ||
+            name == dlgPrefix + "Border")
+        {
+            objPass = 0;
+            z = 15;
+        }
+        else if (name == dlgPrefix + "Caption" ||
+                 name == dlgPrefix + "Close" ||
+                 name == dlgPrefix + "MinMax" ||
+                 type == OBJ_BUTTON)
+        {
+            objPass = 4;
+            z = 25;
+        }
+        else if (type == OBJ_EDIT || type == OBJ_BITMAP_LABEL)
+        {
+            objPass = 3;
+            z = 22;
+        }
+        else if (type == OBJ_LABEL)
+        {
+            objPass = 2;
+            z = 18;
+        }
+        else if (type == OBJ_RECTANGLE_LABEL)
+        {
+            objPass = 1;
+            z = 16;
+        }
+        if (objPass != pass) continue;
+        // Guard writes to avoid needless churn / MT5 draw-order reordering.
+        if (ObjectGetInteger(0, name, OBJPROP_BACK) != 0)
+            ObjectSetInteger(0, name, OBJPROP_BACK, false);
+        if (ObjectGetInteger(0, name, OBJPROP_ZORDER) != z)
+            ObjectSetInteger(0, name, OBJPROP_ZORDER, z);
+        updated++;
+    }
+}
+
 void QL_ApplyZOrder()
 {
     if (CheckPointer(ExtDialog) != POINTER_DYNAMIC) return;
@@ -403,39 +453,9 @@ void QL_ApplyZOrder()
     QL_RebuildOwnedObjCache();
     int total = ArraySize(QL_OwnedObjs);
     int updated = 0;
-    for (int i = 0; i < total; i++)
-    {
-        string name = QL_OwnedObjs[i];
-        if (StringFind(name, dlgPrefix) != 0) continue;
-        if (ObjectFind(0, name) < 0) continue;
-        long type = ObjectGetInteger(0, name, OBJPROP_TYPE);
-        long z = 20;
-        if (name == dlgPrefix + "Caption" ||
-            name == dlgPrefix + "Close" ||
-            name == dlgPrefix + "MinMax" ||
-            type == OBJ_BUTTON)
-        {
-            z = 25;
-        }
-        else if (type == OBJ_EDIT || type == OBJ_BITMAP_LABEL)
-        {
-            z = 22;
-        }
-        else if (type == OBJ_LABEL)
-        {
-            z = 18;
-        }
-        else if (name == dlgPrefix + "Back" ||
-                 name == dlgPrefix + "ClientBack" ||
-                 name == dlgPrefix + "Border" ||
-                 type == OBJ_RECTANGLE_LABEL)
-        {
-            z = 15;
-        }
-        ObjectSetInteger(0, name, OBJPROP_BACK, false);
-        ObjectSetInteger(0, name, OBJPROP_ZORDER, z);
-        updated++;
-    }
+    // Apply strictly bottom-to-top (never touch cards/panels AFTER labels).
+    for (int pass = 0; pass <= 4; pass++)
+        QL_ApplyZOrderPass(pass, dlgPrefix, total, updated);
     QL_ZOrderApplied = (updated > 0);
 }
 
@@ -1253,7 +1273,13 @@ void OnTick()
         ExtDialog.UpdateStrategyTesterTrades(); // Updates the outside Close buttons and removes those of the trades that no longer exist.
     }
 
-    ExtDialog.RefreshValues();
+    static ulong last_tick_refresh_ms = 0;
+    ulong now_ms = GetTickCount64();
+    if (now_ms - last_tick_refresh_ms >= 120)
+    {
+        last_tick_refresh_ms = now_ms;
+        ExtDialog.RefreshValues();
+    }
 
     if (sets.TrailingStopPoints > 0) DoTrailingStop();
 }
@@ -1275,9 +1301,13 @@ void OnChartEvent(const int id,
 
     if (id == CHARTEVENT_MOUSE_MOVE)
     {
+        static bool prev_mouse_down = false;
         Mouse_Last_X = (int)lparam;
         Mouse_Last_Y = (int)dparam;
         QL_MouseLeftDown = (((uint)sparam & 1) == 1);
+        bool just_released = (prev_mouse_down && !QL_MouseLeftDown);
+        prev_mouse_down = QL_MouseLeftDown;
+        if (!QL_MouseLeftDown && !just_released) return; // Never churn ExtDialog.OnEvent / redraw on idle mouse moves.
         if (QL_MouseLeftDown) ExtDialog.UpdatePositionLineLabels(); // A trade's TP line may be dragged: its R:R follows.
         if (((uint)sparam & 1) == 1) // While left mouse button is down.
         {
@@ -1801,11 +1831,8 @@ void OnTimer()
         return; // Do not recalculate on timer if less than 1 second passed.
     }
     ExtDialog.RefreshValues();
-    if (restored || QL_RedrawStateChanged(true))
-    {
-        QL_MarkRedrawState();
+    if (QL_RedrawStateChanged(true) || restored)
         ChartRedraw();
-    }
 }
 
 // true = dark mode

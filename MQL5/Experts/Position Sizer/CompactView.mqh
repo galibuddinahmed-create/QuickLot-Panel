@@ -252,7 +252,7 @@ bool CPositionSizeCalculator::CreateCompactObjects()
 {
     CompactPanelWidth = CMP_S(216);
     int client_width = CompactPanelWidth - 8; // Standard library's dialog border and client area offsets (not DPI-scaled).
-    int pad = CMP_S(5), row_height = CMP_S(15), gap = CMP_S(2), button_height = CMP_S(24), hero_height = CMP_S(20), util_height = CMP_S(16);
+    int pad = CMP_S(5), row_height = CMP_S(15), gap = CMP_S(2), button_height = CMP_S(25), hero_height = CMP_S(20), util_height = CMP_S(16);
     int label_width = CMP_S(44), edit_width = CMP_S(68);
     int commission_edit_width = CMP_S(42); // The rest of the edit column shows the commission's unit.
     int edit_x = pad + label_width + CMP_S(3);
@@ -428,7 +428,7 @@ void CPositionSizeCalculator::HideCompact()
 // Arranges the rows of the compact view and returns the panel height needed to fit them.
 int CPositionSizeCalculator::LayoutCompact()
 {
-    int pad = CMP_S(5), row_height = CMP_S(15), gap = CMP_S(2), button_height = CMP_S(24), hero_height = CMP_S(20), util_height = CMP_S(16);
+    int pad = CMP_S(5), row_height = CMP_S(15), gap = CMP_S(2), button_height = CMP_S(25), hero_height = CMP_S(20), util_height = CMP_S(16);
     int label_offset = CMP_S(2); // Aligns label text with the text inside the edits.
     m_CmpAccentBar.Move(m_CmpAccentBar.Left(), ClientAreaTop());
     int y = ClientAreaTop() + CMP_S(2) + pad;
@@ -473,7 +473,7 @@ int CPositionSizeCalculator::LayoutCompact()
     m_CmpBtnBuy.Move(m_CmpBtnBuy.Left(), y);
     m_CmpBtnSell.Move(m_CmpBtnSell.Left(), y);
     m_CmpSpreadCard.Move(m_CmpSpreadCard.Left(), y);
-    m_CmpLblSpreadCaption.Move(m_CmpLblSpreadCaption.Left(), y + CMP_S(2));
+    m_CmpLblSpreadCaption.Move(m_CmpLblSpreadCaption.Left(), y + CMP_S(1));
     m_CmpLblSpread.Move(m_CmpLblSpread.Left(), y + CMP_S(10));
     y += button_height + CMP_S(3);
 
