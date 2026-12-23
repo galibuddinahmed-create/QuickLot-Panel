@@ -2912,7 +2912,7 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_COLOR, takeprofit_line_color);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_WIDTH, takeprofit_line_width);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_HIDDEN, false);
-            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
             ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT);
 
             // Create multiple TP lines.
@@ -2923,7 +2923,7 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_COLOR, takeprofit_line_color);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_WIDTH, takeprofit_line_width);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_HIDDEN, false);
-                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                 ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
             }
         }
@@ -2984,7 +2984,7 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
             if (sets.ShowLines)
             {
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
                 if (ShowMainLineLabels)
                 {
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
@@ -2998,7 +2998,7 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
                 for (int i = 1; i < sets.TakeProfitsNumber; i++)
                 {
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-                    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+                    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                     if (ShowMainLineLabels)
                     {
                         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
@@ -4702,7 +4702,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_COLOR, takeprofit_line_color);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_WIDTH, takeprofit_line_width);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_HIDDEN, false);
-            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
             ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT);
             // Create multiple TP lines.
             for (int i = 1; i < sets.TakeProfitsNumber; i++)
@@ -4712,7 +4712,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_COLOR, takeprofit_line_color);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_WIDTH, takeprofit_line_width);
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_HIDDEN, false);
-                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                 ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
             }
         }
@@ -4769,7 +4769,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
             if (sets.ShowLines)
             {
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+                ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
                 if (ShowMainLineLabels)
                 {
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel", OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
@@ -4783,7 +4783,7 @@ void CPositionSizeCalculator::OnEndEditEdtTP()
                 for (int i = 1; i < sets.TakeProfitsNumber; i++)
                 {
                     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
-                    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+                    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
                     if (ShowMainLineLabels)
                     {
                         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + IntegerToString(i), OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
@@ -4908,7 +4908,7 @@ void CPositionSizeCalculator::OnEndEditEdtStopPrice()
             ObjectSetDouble(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_PRICE, sets.StopPriceLevel);
         }
 
-        ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, false);
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTABLE, true);
         if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
 
@@ -6364,10 +6364,53 @@ void CPositionSizeCalculator::HideShowMaximize()
     remember_left = Left();
     remember_top = Top();
 
-// A weird fix for a weird bug. The TP line will get deselected by CWndContainer::Hide().
-bool tp_line_selected = ObjectGetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED);
+    // CWndContainer::Hide() deselects chart lines; preserve selection on ALL draggable QuickLot lines.
+    long cid = ChartID();
+    bool entry_sel = (ObjectFind(cid, ObjectPrefix + "EntryLine") >= 0) && (bool)ObjectGetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_SELECTED);
+    bool sl_sel    = (ObjectFind(cid, ObjectPrefix + "StopLossLine") >= 0) && (bool)ObjectGetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_SELECTED);
+    bool tp_sel    = (ObjectFind(cid, ObjectPrefix + "TakeProfitLine") >= 0) && (bool)ObjectGetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED);
+    bool sp_sel    = (!DisableStopLimit) && (ObjectFind(cid, ObjectPrefix + "StopPriceLine") >= 0) && (bool)ObjectGetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED);
+    int extra_tp_count = MathMax(0, sets.TakeProfitsNumber - 1);
+    bool extra_tp_sel[];
+    ArrayResize(extra_tp_sel, extra_tp_count);
+    for (int i = 1; i < sets.TakeProfitsNumber; i++)
+    {
+        string nm = ObjectPrefix + "TakeProfitLine" + IntegerToString(i);
+        extra_tp_sel[i - 1] = (ObjectFind(cid, nm) >= 0) && (bool)ObjectGetInteger(cid, nm, OBJPROP_SELECTED);
+    }
+    string pos_line_names[];
+    bool pos_line_sel[];
+    int pos_total = PositionsTotal();
+    int pos_saved = 0;
+    for (int i = 0; i < pos_total; i++)
+    {
+        ulong ticket = PositionGetTicket(i);
+        if (ticket == 0) continue;
+        string nm = ObjectPrefix + "PosTPLine" + IntegerToString((long)ticket); // QL_POS_LINE (defined later in QuickLotPositions.mqh)
+        if (ObjectFind(cid, nm) < 0) continue;
+        ArrayResize(pos_line_names, pos_saved + 1, 16);
+        ArrayResize(pos_line_sel, pos_saved + 1, 16);
+        pos_line_names[pos_saved] = nm;
+        pos_line_sel[pos_saved]   = (bool)ObjectGetInteger(cid, nm, OBJPROP_SELECTED);
+        pos_saved++;
+    }
+
     Hide();
-ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, tp_line_selected);
+
+    if (entry_sel) ObjectSetInteger(cid, ObjectPrefix + "EntryLine", OBJPROP_SELECTED, true);
+    if (sl_sel)    ObjectSetInteger(cid, ObjectPrefix + "StopLossLine", OBJPROP_SELECTED, true);
+    if (tp_sel)    ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine", OBJPROP_SELECTED, true);
+    if (sp_sel)    ObjectSetInteger(cid, ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
+    for (int i = 1; i < sets.TakeProfitsNumber; i++)
+    {
+        if (extra_tp_sel[i - 1])
+            ObjectSetInteger(cid, ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_SELECTED, true);
+    }
+    for (int i = 0; i < pos_saved; i++)
+    {
+        if (pos_line_sel[i]) ObjectSetInteger(cid, pos_line_names[i], OBJPROP_SELECTED, true);
+    }
+
     Show();
     NoPanelMaximization = true;
     Maximize();
@@ -6612,7 +6655,7 @@ void CPositionSizeCalculator::ProcessLineObjectsAfterUpdatingMultipleTP(int i)
             DummyObjectSelect();
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + postfix, OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
             if ((DefaultLinesSelected) && ((i != 0) || (!sets.TPLockedOnSL))) ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + postfix, OBJPROP_SELECTED, true); // Main TP line should never be selected when TP is locked on SL.
-            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + postfix, OBJPROP_BACK, true);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + postfix, OBJPROP_BACK, false);
             if (ShowMainLineLabels)
             {
                 ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLabel" + postfix, OBJPROP_TIMEFRAMES, OBJ_ALL_PERIODS);
@@ -6817,7 +6860,7 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
             if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_SELECTED, true);
         }
         if (!sets.ShowLines) ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_BACK, false);
         RestoredSomething = true;
     }
 
@@ -6831,7 +6874,7 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
         ObjectSetString(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_STOPLOSS);
         if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_SELECTED, true);
         if (!sets.ShowLines) ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_BACK, false);
         RestoredSomething = true;
     }
 
@@ -6844,7 +6887,7 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_COLOR, takeprofit_line_color);
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_WIDTH, takeprofit_line_width);
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_HIDDEN, false);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
         ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT);
         if (!sets.TPLockedOnSL) // TP line should never be selected when TP is locked on SL.
         {
@@ -6866,7 +6909,7 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_COLOR, takeprofit_line_color);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_WIDTH, takeprofit_line_width);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_HIDDEN, false);
-            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
             ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_SELECTABLE, true);
             ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
             if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_SELECTED, true); // Only for new lines. Old lines retain their selected status unless default parameter value changed.
@@ -6883,7 +6926,7 @@ bool CPositionSizeCalculator::CheckAndRestoreLines()
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_COLOR, stopprice_line_color);
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_WIDTH, stopprice_line_width);
             ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTABLE, true);
-            ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, true);
+            ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, false);
             ObjectSetString(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TOOLTIP, TRANSLATION_TOOLTIP_STOP_PRICE_LINE);
             if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
             if ((!sets.ShowLines) || (sets.EntryType != StopLimit)) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
@@ -7452,7 +7495,7 @@ void Initialization()
     ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_STYLE, entry_line_style);
     ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_COLOR, entry_line_color);
     ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_WIDTH, entry_line_width);
-    ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_BACK, false);
     ObjectSetString(ChartID(), ObjectPrefix + "EntryLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_ENTRY);
     if (sets.EntryType == Instant)
     {
@@ -7489,7 +7532,7 @@ void Initialization()
     ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_COLOR, stoploss_line_color);
     ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_WIDTH, stoploss_line_width);
     ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_SELECTABLE, true);
-    ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_BACK, false);
     ObjectSetString(ChartID(), ObjectPrefix + "StopLossLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_STOPLOSS);
     if (!line_existed)
     {
@@ -7570,7 +7613,7 @@ void Initialization()
     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_STYLE, takeprofit_line_style);
     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_COLOR, takeprofit_line_color);
     ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_WIDTH, takeprofit_line_width);
-    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_BACK, false);
     ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine", OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT);
     if (!sets.TPLockedOnSL)
     {
@@ -7631,7 +7674,7 @@ void Initialization()
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_COLOR, stopprice_line_color);
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_WIDTH, stopprice_line_width);
         ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTABLE, true);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_BACK, false);
         ObjectSetString(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_TOOLTIP, TRANSLATION_TOOLTIP_STOP_PRICE_LINE);
         if (DefaultLinesSelected) ObjectSetInteger(ChartID(), ObjectPrefix + "StopPriceLine", OBJPROP_SELECTED, true);
         if (ShowMainLineLabels)
@@ -7696,7 +7739,7 @@ void Initialization()
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_WIDTH, takeprofit_line_width);
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_SELECTABLE, true);
         ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_HIDDEN, false);
-        ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_BACK, false);
         ObjectSetString(ChartID(), ObjectPrefix + "TakeProfitLine" + IntegerToString(i), OBJPROP_TOOLTIP, TRANSLATION_LABEL_TAKEPROFIT + " #" + IntegerToString(i + 1));
         if (!line_existed)
         {

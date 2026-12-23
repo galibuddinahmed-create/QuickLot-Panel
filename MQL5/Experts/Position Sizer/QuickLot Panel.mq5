@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.36"
+#define VERSION "1.37"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -630,6 +630,7 @@ void QL_Wake(const int x, const int y)
         QL_MarkRedrawState();
         QL_SuppressRedraw = false;
         ChartRedraw(0);
+        EventChartCustom(0, 7702, 0, 0, ""); // Re-stack SesChart cards above draggable back=false lines.
         return;
     }
 
@@ -657,6 +658,7 @@ void QL_Wake(const int x, const int y)
     QL_MarkRedrawState();
     QL_SuppressRedraw = false;
     ChartRedraw(0);
+    EventChartCustom(0, 7702, 0, 0, ""); // Re-stack SesChart cards above draggable back=false lines.
 }
 
 int OnInit()
@@ -954,7 +956,9 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
 
     if (DeinitializationReason != REASON_CHARTCHANGE)
     {
-        if (!ExtDialog.Create(0, PANEL_NAME, 0, (wake_x >= 0 ? wake_x : DefaultPanelPositionX), (wake_y >= 0 ? wake_y : DefaultPanelPositionY)))
+        int init_x = (wake_x >= 0 || wake_x <= -1000) ? wake_x : DefaultPanelPositionX;
+        int init_y = (wake_y >= 0 || wake_y <= -1000) ? wake_y : DefaultPanelPositionY;
+        if (!ExtDialog.Create(0, PANEL_NAME, 0, init_x, init_y))
         {
             delete ExtDialog;
             ExtDialog = NULL;
@@ -968,6 +972,14 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
             Dont_Move_the_Panel_to_Default_Corner_X_Y = false;
         }
         ExtDialog.IniFileLoad();
+        // Do not let stale per-symbol INI coordinates overwrite an explicit wake or off-screen pre-warm position.
+        if ((wake_x >= 0 && wake_y >= 0) || (wake_x <= -1000 && wake_y <= -1000))
+        {
+            ExtDialog.remember_left = wake_x;
+            ExtDialog.remember_top  = wake_y;
+            ExtDialog.Move(wake_x, wake_y);
+            ExtDialog.FixatePanelPosition();
+        }
 
         // If a hotkey is given, break up the string to check for hotkey presses in OnChartEvent().
         SetupHotkey(TradeHotKey,                Hotkeys[HK_Trade]);
@@ -1044,6 +1056,10 @@ int QL_FinishInit(const int wake_x = -1, const int wake_y = -1)
     if (wake_x >= 0 && wake_y >= 0)
     {
         QL_MoveToWakePos(wake_x, wake_y);
+    }
+    else if (wake_x <= -1000 && wake_y <= -1000)
+    {
+        // Keep pre-warm off-screen until the real QL_Wake(x, y) arrives.
     }
     else if (!Dont_Move_the_Panel_to_Default_Corner_X_Y)
     {
@@ -1787,11 +1803,25 @@ void OnTimer()
                 QL_SuppressRedraw = true;
                 QL_StandbyActive  = false;
                 DeinitializationReason = -1; // Ensure QL_FinishInit creates ExtDialog even after a TF switch while uninitialized.
-                int rc = QL_FinishInit(-1, -1);
+                // Read SesChart's published wake anchor if available; otherwise pre-warm off-screen so nothing ever flashes above Close.
+                string gvx = "SCH_QL_POS_X_" + IntegerToString(ChartID());
+                string gvy = "SCH_QL_POS_Y_" + IntegerToString(ChartID());
+                int px = -5000, py = -5000;
+                if (GlobalVariableCheck(gvx) && GlobalVariableCheck(gvy))
+                {
+                    double gx = GlobalVariableGet(gvx);
+                    double gy = GlobalVariableGet(gvy);
+                    if (gx >= 0.0 && gy >= 0.0)
+                    {
+                        px = (int)gx;
+                        py = (int)gy;
+                    }
+                }
+                int rc = QL_FinishInit(px, py);
                 if (rc == INIT_SUCCEEDED)
                 {
                     QL_Initialized      = true;
-                    QL_PositionedByWake = false; // Pre-warm ran at (-1, -1); let first QL_Wake(x, y) place below SesChart card.
+                    QL_PositionedByWake = false; // Always let the first real QL_Wake(x, y) place accurately.
                     QL_ShownOnce        = false; // HideShowMaximize() was deferred while suppressed; run on first wake.
                     ExtDialog.SetCloseButtonTooltip("Hide");
                     ExtDialog.ResetCloseButtonState();

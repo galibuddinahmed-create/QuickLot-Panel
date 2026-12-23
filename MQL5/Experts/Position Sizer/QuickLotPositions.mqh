@@ -599,7 +599,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), line, OBJPROP_SELECTABLE, true);
         ObjectSetInteger(ChartID(), line, OBJPROP_SELECTED, true); // Draggable right away.
         ObjectSetInteger(ChartID(), line, OBJPROP_HIDDEN, true);
-        ObjectSetInteger(ChartID(), line, OBJPROP_BACK, true);
+        ObjectSetInteger(ChartID(), line, OBJPROP_BACK, false);
         ObjectSetString(ChartID(), line, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
     }
     if (ObjectFind(ChartID(), text) < 0)
@@ -614,7 +614,7 @@ void CPositionSizeCalculator::DrawPositionLine(const ulong ticket)
         ObjectSetInteger(ChartID(), text, OBJPROP_BACK, true);
         ObjectSetString(ChartID(), text, OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_LINE);
     }
-    ObjectSetInteger(ChartID(), line, OBJPROP_BACK, true);
+    ObjectSetInteger(ChartID(), line, OBJPROP_BACK, false);
     ObjectSetInteger(ChartID(), text, OBJPROP_BACK, true);
     ENUM_LINE_STYLE style = STYLE_DOT; // No TP yet: a suggestion.
     if (p.tp > 0) style = STYLE_DASH;
