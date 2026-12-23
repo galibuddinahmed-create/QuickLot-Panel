@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "2.02"
+#define VERSION "2.03"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -307,6 +307,8 @@ void QL_HideObjectsForSleep()
         ArrayResize(QL_HiddenTf, n + 1, 128);
         QL_HiddenObjs[n] = name;
         QL_HiddenTf[n]   = tf;
+        if (ObjectGetInteger(0, name, OBJPROP_TYPE) == OBJ_BUTTON)
+            ObjectSetInteger(0, name, OBJPROP_STATE, false);
         ObjectSetInteger(0, name, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
     }
 }
@@ -335,6 +337,7 @@ void QL_Sleep()
     bool canSave = (QL_Initialized && CheckPointer(ExtDialog) == POINTER_DYNAMIC);
     if (canSave)
     {
+        ExtDialog.ResetMouseStateForSleep();
         ExtDialog.ResetEditFlagsForSleep();
         ExtDialog.ResetCloseButtonState();
         QL_HideObjectsForSleep();
@@ -343,6 +346,7 @@ void QL_Sleep()
     QL_StandbyActive = true;
     QL_SetStateGv(0.0);
     if (!QL_SuppressRedraw) ChartRedraw(0);
+    EventChartCustom(0, 7702, 0, 0, "");
     if (canSave)
     {
         ExtDialog.SaveSettingsOnDisk();
@@ -376,23 +380,43 @@ void QL_Wake(const int x, const int y)
             return;
         }
         QL_Initialized = true;
+        ChartSetInteger(0, CHART_EVENT_MOUSE_MOVE, true);
         ExtDialog.SetCloseButtonTooltip("Hide");
         ExtDialog.ResetCloseButtonState();
         ExtDialog.RefreshCompactTheme();
         ExtDialog.RefreshValues();
         QL_EnsureLinesSelected();
         ExtDialog.HideShowMaximize();
+        ExtDialog.ResetMouseStateForSleep();
         QL_SuppressRedraw = false;
         QL_SetStateGv(1.0);
         ChartRedraw(0);
-        EventChartCustom(0, 7702, 0, 0, "");
+        EventChartCustom(0, 7702, 1, 0, "");
         return;
     }
 
     QL_SuppressRedraw = true;
+    ChartSetInteger(0, CHART_EVENT_MOUSE_MOVE, true);
+    ExtDialog.ResetMouseStateForSleep();
     ExtDialog.ResetCloseButtonState();
     ExtDialog.RefreshCompactTheme();
     QL_RestoreObjectsFromSleep();
+    // Keep panel inside the chart if it was resized while asleep.
+    int cw = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+    int ch = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
+    int pw = ExtDialog.Width();
+    int ph = ExtDialog.Height();
+    int nx = ExtDialog.Left();
+    int ny = ExtDialog.Top();
+    if (cw > pw && nx + pw > cw) nx = cw - pw;
+    if (ch > ph && ny + ph > ch) ny = ch - ph;
+    if (nx < 0) nx = 0;
+    if (ny < 0) ny = 0;
+    if (nx != ExtDialog.Left() || ny != ExtDialog.Top())
+    {
+        ExtDialog.Move(nx, ny);
+        ExtDialog.FixatePanelPosition();
+    }
     ExtDialog.RefreshValues();
     QL_EnsureLinesSelected();
     QL_StandbyActive  = false;
@@ -400,7 +424,7 @@ void QL_Wake(const int x, const int y)
     if (!(bool)MQLInfoInteger(MQL_VISUAL_MODE)) EventSetTimer(1);
     QL_SetStateGv(1.0);
     ChartRedraw(0);
-    EventChartCustom(0, 7702, 0, 0, "");
+    EventChartCustom(0, 7702, 1, 0, "");
 }
 
 int OnInit()
@@ -1004,12 +1028,13 @@ void OnDeinit(const int reason)
         }
         ExtDialog.Destroy();
         delete ExtDialog;
+        ExtDialog = NULL;
         QL_Initialized = false;
     }
     
     if (!DoNotDeleteLinesLabels) ObjectsDeleteAll(0, ObjectPrefix + "BE"); // Delete all BE lines and labels.
     
-    ChartRedraw();
+    if ((reason != REASON_CHARTCLOSE) && (reason != REASON_CLOSE)) ChartRedraw();
 }
 
 void OnTick()
@@ -1044,6 +1069,7 @@ void OnChartEvent(const int id,
     }
     if (QL_StandbyActive) return;
 
+    bool was_left_down = QL_MouseLeftDown;
     if (id == CHARTEVENT_MOUSE_MOVE)
     {
         Mouse_Last_X = (int)lparam;
@@ -1247,7 +1273,15 @@ void OnChartEvent(const int id,
     // Track whether one of the panel's edit fields is being typed in: from a click on an editable field until its editing ends (or another object is clicked).
     if (id == CHARTEVENT_OBJECT_CLICK)
     {
-        PanelEditActive = ((StringFind(sparam, ExtDialog.Name()) == 0) && (ObjectGetInteger(ChartID(), sparam, OBJPROP_TYPE) == OBJ_EDIT) && (!ObjectGetInteger(ChartID(), sparam, OBJPROP_READONLY)));
+        bool is_panel_obj = (StringFind(sparam, ExtDialog.Name()) == 0);
+        long obj_type = is_panel_obj ? ObjectGetInteger(ChartID(), sparam, OBJPROP_TYPE) : -1;
+        PanelEditActive = (is_panel_obj && (obj_type == OBJ_EDIT) && (!ObjectGetInteger(ChartID(), sparam, OBJPROP_READONLY)));
+        if (is_panel_obj)
+        {
+            // Self-heal mouse-move events if another indicator disabled them, and clear MT5's native OBJ_BUTTON latch.
+            if (!ChartGetInteger(ChartID(), CHART_EVENT_MOUSE_MOVE)) ChartSetInteger(ChartID(), CHART_EVENT_MOUSE_MOVE, true);
+            if (obj_type == OBJ_BUTTON) ObjectSetInteger(ChartID(), sparam, OBJPROP_STATE, false);
+        }
     }
     else if (id == CHARTEVENT_OBJECT_ENDEDIT) PanelEditActive = false;
 
@@ -1409,9 +1443,19 @@ void OnChartEvent(const int id,
         }
     }
 
+    // Route focus/top-window events through CAppDialog::ChartEvent so old controls lose focus cleanly without redrawing on hover.
+    if ((id == CHARTEVENT_CUSTOM + ON_MOUSE_FOCUS_SET) || (id == CHARTEVENT_CUSTOM + ON_BRING_TO_TOP))
+    {
+        ExtDialog.ChartEvent(id, lparam, dparam, sparam);
+        return;
+    }
+
     // Call Panel's event handler only if it is not a CHARTEVENT_CHART_CHANGE - workaround for minimization bug on chart switch.
     if (id != CHARTEVENT_CHART_CHANGE)
     {
+        // Fresh left-button press without a prior hover event (e.g. unfocused chart or right after wake): prime hover first so CWnd doesn't drop the click.
+        if ((id == CHARTEVENT_MOUSE_MOVE) && (!was_left_down) && QL_MouseLeftDown)
+            ExtDialog.OnEvent(CHARTEVENT_MOUSE_MOVE, lparam, dparam, "0");
         ExtDialog.OnEvent(id, lparam, dparam, sparam);
         if (id >= CHARTEVENT_CUSTOM) ChartRedraw();
     }
@@ -1446,6 +1490,7 @@ void OnChartEvent(const int id,
         if (sparam == ObjectPrefix + "StopPriceLine") StopPriceLineIsBeingMoved = false; // In any case ending moving state for the stop price line.
         if (StringFind(sparam, ObjectPrefix + "TakeProfitLine") != -1) ArrayInitialize(TakeProfitLineIsBeingMoved, false); // In any case ending moving state for the take-profit line.
 
+        bool need_redraw = (id != CHARTEVENT_CHART_CHANGE);
         if (id == CHARTEVENT_CHART_CHANGE)
         {
             ChartWidth = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
@@ -1457,17 +1502,17 @@ void OnChartEvent(const int id,
         // If this is an active chart, make sure the panel is visible (not behind the chart's borders). For inactive chart, this will work poorly, because inactive charts get minimized by MetaTrader.
         if (ChartGetInteger(ChartID(), CHART_BRING_TO_TOP))
         {
-            if (ExtDialog.Top() < 0) ExtDialog.Move(ExtDialog.Left(), 0);
+            if (ExtDialog.Top() < 0) { ExtDialog.Move(ExtDialog.Left(), 0); need_redraw = true; }
             int chart_height = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
-            if (ExtDialog.Top() > chart_height) ExtDialog.Move(ExtDialog.Left(), chart_height - ExtDialog.Height());
+            if (ExtDialog.Top() > chart_height) { ExtDialog.Move(ExtDialog.Left(), MathMax(0, chart_height - ExtDialog.Height())); need_redraw = true; }
             int chart_width = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
-            if (ExtDialog.Left() > chart_width) ExtDialog.Move(chart_width - ExtDialog.Width(), ExtDialog.Top());
+            if (ExtDialog.Left() > chart_width) { ExtDialog.Move(MathMax(0, chart_width - ExtDialog.Width()), ExtDialog.Top()); need_redraw = true; }
             // If chart was brought on top, refresh values to move labels.
-            if ((prev_chart_on_top == false) && ((ShowMainLineLabels) || (ShowAdditionalEntryLabel) || (ShowAdditionalTPLabel) || (ShowAdditionalSLLabel))) ExtDialog.RefreshValues();
+            if ((prev_chart_on_top == false) && ((ShowMainLineLabels) || (ShowAdditionalEntryLabel) || (ShowAdditionalTPLabel) || (ShowAdditionalSLLabel))) { ExtDialog.RefreshValues(); need_redraw = true; }
         }
         // Remember if the chart is on top or is minimized.
         prev_chart_on_top = ChartGetInteger(ChartID(), CHART_BRING_TO_TOP);
-        ChartRedraw();
+        if (need_redraw) ChartRedraw();
     }
 }
 

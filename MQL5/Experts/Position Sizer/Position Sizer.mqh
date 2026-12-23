@@ -102,6 +102,18 @@ public:
     }
     void             SetCloseButtonTooltip(const string tip) { ObjectSetString(m_chart_id, m_name + "Close", OBJPROP_TOOLTIP, tip); }
     void             ResetCloseButtonState() { ObjectSetInteger(m_chart_id, m_name + "Close", OBJPROP_STATE, false); }
+    void             ResetMouseStateForSleep()
+    {
+        long lp = CONTROLS_INVALID_ID;
+        double dp = 0.0;
+        string sp = "";
+        ChartEvent(CHARTEVENT_CUSTOM + ON_MOUSE_FOCUS_SET, lp, dp, sp);
+        if (m_drag_object != NULL)
+        {
+            DragObjectDestroy();
+            ChartSetInteger(m_chart_id, CHART_MOUSE_SCROLL, true);
+        }
+    }
     void             ResetEditFlagsForSleep()
     {
         m_CmpEdtEntry.PropFlags(0);

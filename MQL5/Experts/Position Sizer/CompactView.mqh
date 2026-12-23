@@ -222,24 +222,36 @@ void CompactStyleEdit(CEdit &edt, const CompactPalette &p)
 
 void CompactStyleButton(CButton &btn, const color bg, const color border, const color text)
 {
-    btn.ColorBackground(bg);
-    btn.ColorBorder(border);
-    btn.Color(text);
+    if (btn.ColorBackground() != bg) btn.ColorBackground(bg);
+    if (btn.ColorBorder() != border) btn.ColorBorder(border);
+    if (btn.Color() != text) btn.Color(text);
 }
 
 void CompactStylePanel(CPanel &pnl, const color bg, const color border)
 {
-    pnl.ColorBackground(bg);
-    pnl.ColorBorder(border);
+    if (pnl.ColorBackground() != bg) pnl.ColorBackground(bg);
+    if (pnl.ColorBorder() != border) pnl.ColorBorder(border);
 }
 
 // Sets the label's text and color. The tooltip repeats the text (it can be cut off by the narrow column) unless a separate one is given.
 void CompactSetInfo(CLabel &lbl, const string text, const color clr, const string tooltip = "")
 {
-    lbl.Text(text);
-    lbl.Color(clr);
-    if (tooltip == "") ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, text);
-    else ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, tooltip);
+    if (lbl.Text() != text) lbl.Text(text);
+    if (lbl.Color() != clr) lbl.Color(clr);
+    string tip = (tooltip == "") ? text : tooltip;
+    if (ObjectGetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP) != tip)
+        ObjectSetString(ChartID(), lbl.Name(), OBJPROP_TOOLTIP, tip);
+}
+
+void CompactSetText(CWndObj &obj, const string text)
+{
+    if (obj.Text() != text) obj.Text(text);
+}
+
+void CompactSetTooltip(const string name, const string tip)
+{
+    if (ObjectGetString(ChartID(), name, OBJPROP_TOOLTIP) != tip)
+        ObjectSetString(ChartID(), name, OBJPROP_TOOLTIP, tip);
 }
 
 bool CPositionSizeCalculator::CreateCompactObjects()
@@ -495,7 +507,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
     //=== Entry
     if (sets.EntryType != Instant)
     {
-        if (!m_CmpEdtEntry.PropFlags()) m_CmpEdtEntry.Text(DoubleToString(sets.EntryLevel, _Digits));
+        if (!m_CmpEdtEntry.PropFlags()) CompactSetText(m_CmpEdtEntry, DoubleToString(sets.EntryLevel, _Digits));
         if (WarningEntry != "") CompactSetInfo(m_CmpLblEntryInfo, WarningEntry, m_CmpPalette.warning);
         else
         {
@@ -521,9 +533,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
     bool cash_risk = ((sets.UseMoneyInsteadOfPercentage) && (!HideMoneyAndPointsValues));
     if (cash_risk)
     {
-        m_CmpBtnRiskMode.Text(TRANSLATION_LABEL_RISK + " " + AccountCurrency);
-        if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskMIn.Text());
-        ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK_CASH);
+        CompactSetText(m_CmpBtnRiskMode, TRANSLATION_LABEL_RISK + " " + AccountCurrency);
+        if (!m_CmpEdtRisk.PropFlags()) CompactSetText(m_CmpEdtRisk, m_EdtRiskMIn.Text());
+        CompactSetTooltip(m_name + "m_CmpEdtRisk", TRANSLATION_COMPACT_TOOLTIP_RISK_CASH);
         string risk_percent = "0";
         if (AccSize != 0) risk_percent = FormatDouble(DoubleToString(Round(OutputRiskMoney / AccSize * 100, 2), 2));
         CompactSetInfo(m_CmpLblRiskInfo, risk_percent + " %", m_CmpPalette.amber, QL_FillBufferNote());
@@ -533,9 +545,9 @@ void CPositionSizeCalculator::DisplayCompactValues()
     }
     else
     {
-        m_CmpBtnRiskMode.Text(TRANSLATION_COMPACT_LABEL_RISK);
-        if (!m_CmpEdtRisk.PropFlags()) m_CmpEdtRisk.Text(m_EdtRiskPIn.Text());
-        ObjectSetString(ChartID(), m_name + "m_CmpEdtRisk", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_RISK);
+        CompactSetText(m_CmpBtnRiskMode, TRANSLATION_COMPACT_LABEL_RISK);
+        if (!m_CmpEdtRisk.PropFlags()) CompactSetText(m_CmpEdtRisk, m_EdtRiskPIn.Text());
+        CompactSetTooltip(m_name + "m_CmpEdtRisk", TRANSLATION_COMPACT_TOOLTIP_RISK);
         CompactSetInfo(m_CmpLblRiskInfo, FormatDouble(DoubleToString(OutputRiskMoney, AccountCurrencyDigits), AccountCurrencyDigits) + " " + AccountCurrency, m_CmpPalette.muted, QL_FillBufferNote());
         CompactStyleButton(m_CmpBtnRiskMode, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
@@ -545,7 +557,7 @@ void CPositionSizeCalculator::DisplayCompactValues()
     int spread_points = (int)MathRound(CurrentSpread() / _Point);
 
     //=== Stop-loss
-    if (!m_CmpEdtSL.PropFlags()) m_CmpEdtSL.Text(m_EdtSL.Text());
+    if (!m_CmpEdtSL.PropFlags()) CompactSetText(m_CmpEdtSL, m_EdtSL.Text());
     if (WarningSL != "") CompactSetInfo(m_CmpLblSLInfo, WarningSL, m_CmpPalette.warning);
     else if (sets.SLDistanceInPoints) CompactSetInfo(m_CmpLblSLInfo, DoubleToString(RealStopLossLevelFromBase(sets.StopLossLevel), _Digits), m_CmpPalette.muted); // The edit holds points - show the order's level.
     else
@@ -565,20 +577,20 @@ void CPositionSizeCalculator::DisplayCompactValues()
     bool fixed_rr = sets.TPLockedOnSL;
     if (fixed_rr)
     {
-        m_CmpBtnTP.Text(TRANSLATION_QL_FIXEDRR_LABEL);
-        ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF);
-        ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT);
-        if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
+        CompactSetText(m_CmpBtnTP, TRANSLATION_QL_FIXEDRR_LABEL);
+        CompactSetTooltip(m_name + "m_CmpBtnTP", TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_OFF);
+        CompactSetTooltip(m_name + "m_CmpEdtTP", TRANSLATION_QL_TOOLTIP_FIXEDRR_EDIT);
+        if (!m_CmpEdtTP.PropFlags()) CompactSetText(m_CmpEdtTP, DoubleToString(sets.TPMultiplier, CountDecimalPlaces(sets.TPMultiplier)));
         color rr_bg = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_bg, m_CmpIsDark ? 0.78 : 0.86);
         color rr_bd = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_border, 0.30);
         CompactStyleButton(m_CmpBtnTP, rr_bg, rr_bd, m_CmpPalette.accent);
     }
     else
     {
-        m_CmpBtnTP.Text(TRANSLATION_COMPACT_LABEL_TP);
-        ObjectSetString(ChartID(), m_name + "m_CmpBtnTP", OBJPROP_TOOLTIP, TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON);
-        ObjectSetString(ChartID(), m_name + "m_CmpEdtTP", OBJPROP_TOOLTIP, TRANSLATION_COMPACT_TOOLTIP_TP);
-        if (!m_CmpEdtTP.PropFlags()) m_CmpEdtTP.Text(m_EdtTP.Text());
+        CompactSetText(m_CmpBtnTP, TRANSLATION_COMPACT_LABEL_TP);
+        CompactSetTooltip(m_name + "m_CmpBtnTP", TRANSLATION_QL_TOOLTIP_FIXEDRR_SWITCH_ON);
+        CompactSetTooltip(m_name + "m_CmpEdtTP", TRANSLATION_COMPACT_TOOLTIP_TP);
+        if (!m_CmpEdtTP.PropFlags()) CompactSetText(m_CmpEdtTP, m_EdtTP.Text());
         CompactStyleButton(m_CmpBtnTP, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
     if (WarningTP != "") CompactSetInfo(m_CmpLblTPInfo, WarningTP, m_CmpPalette.warning);
@@ -610,16 +622,16 @@ void CPositionSizeCalculator::DisplayCompactValues()
     }
 
     //=== Position size and reward/risk
-    m_CmpLblLotsValue.Text(FormatDouble(DoubleToString(OutputPositionSize, LotStep_digits), LotStep_digits));
+    CompactSetText(m_CmpLblLotsValue, FormatDouble(DoubleToString(OutputPositionSize, LotStep_digits), LotStep_digits));
     if (OutputPositionSize > OutputMaxPositionSize)
     {
-        m_CmpLblLotsValue.Color(m_CmpPalette.warning); // Calculated position size is greater than maximum position size by margin.
-        ObjectSetString(ChartID(), m_name + "m_CmpLblLotsValue", OBJPROP_TOOLTIP, TRANSLATION_TOOLTIP_WARNING_PS);
+        if (m_CmpLblLotsValue.Color() != m_CmpPalette.warning) m_CmpLblLotsValue.Color(m_CmpPalette.warning); // Calculated position size is greater than maximum position size by margin.
+        CompactSetTooltip(m_name + "m_CmpLblLotsValue", TRANSLATION_TOOLTIP_WARNING_PS);
     }
     else
     {
-        m_CmpLblLotsValue.Color(m_CmpPalette.text);
-        ObjectSetString(ChartID(), m_name + "m_CmpLblLotsValue", OBJPROP_TOOLTIP, TRANSLATION_TOOLTIP_MAX_PS_BY_MARGIN);
+        if (m_CmpLblLotsValue.Color() != m_CmpPalette.text) m_CmpLblLotsValue.Color(m_CmpPalette.text);
+        CompactSetTooltip(m_name + "m_CmpLblLotsValue", TRANSLATION_TOOLTIP_MAX_PS_BY_MARGIN);
     }
     if ((sets.TakeProfitLevel == 0) || (OutputRR == "")) CompactSetInfo(m_CmpLblRR, TRANSLATION_COMPACT_LABEL_RR + " \x2014", m_CmpPalette.muted);
     else if ((OutputRR == TRANSLATION_LABEL_WARNING_INVALID_TP) || (OutputRR == TRANSLATION_LABEL_WARNING_TOO_CLOSE)) CompactSetInfo(m_CmpLblRR, OutputRR, m_CmpPalette.warning);
@@ -632,20 +644,20 @@ void CPositionSizeCalculator::DisplayCompactValues()
         m_CmpEdtCommission.PropFlags(0);
         StyleCompactCommission();
     }
-    if (!m_CmpEdtCommission.PropFlags()) m_CmpEdtCommission.Text(m_EdtCommissionSize.Text()); // DisplayCommissionField() keeps the Main tab's field up to date.
-    m_CmpLblCommissionUnit.Text(m_BtnCommissionType.Text());
+    if (!m_CmpEdtCommission.PropFlags()) CompactSetText(m_CmpEdtCommission, m_EdtCommissionSize.Text()); // DisplayCommissionField() keeps the Main tab's field up to date.
+    CompactSetText(m_CmpLblCommissionUnit, m_BtnCommissionType.Text());
     color status_color = m_CmpPalette.muted;
     if (CommissionFromBroker) status_color = m_CmpPalette.buy;
     else if (AutoCommission) status_color = m_CmpPalette.amber; // Amber: the panel relies on the typed commission.
-    CompactSetInfo(m_CmpLblCommissionInfo, CommissionStatusText(), status_color);
-    ObjectSetString(ChartID(), m_name + "m_CmpLblCommissionInfo", OBJPROP_TOOLTIP, CommissionStatusTooltip());
-    ObjectSetString(ChartID(), m_name + "m_CmpEdtCommission", OBJPROP_TOOLTIP, CommissionStatusTooltip());
+    string comm_tip = CommissionStatusTooltip();
+    CompactSetInfo(m_CmpLblCommissionInfo, CommissionStatusText(), status_color, comm_tip);
+    CompactSetTooltip(m_name + "m_CmpEdtCommission", comm_tip);
 
     //=== Open trades of the symbol and their R:R
     DisplayCompactPositions();
 
     //=== Current spread, in points
-    m_CmpLblSpread.Text(IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD)));
+    CompactSetText(m_CmpLblSpread, IntegerToString(SymbolInfoInteger(SymbolForTrading, SYMBOL_SPREAD)));
 
     //=== Direction accents and buttons
     color dir_accent = (sets.TradeDirection == Long ? m_CmpPalette.buy : m_CmpPalette.sell);
@@ -675,12 +687,12 @@ void CPositionSizeCalculator::DisplayCompactValues()
 
     if (sets.ShowLines)
     {
-        m_CmpBtnLines.Text(TRANSLATION_BUTTON_HIDE_LINES);
+        CompactSetText(m_CmpBtnLines, TRANSLATION_BUTTON_HIDE_LINES);
         CompactStyleButton(m_CmpBtnLines, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
     else
     {
-        m_CmpBtnLines.Text(TRANSLATION_BUTTON_SHOW_LINES);
+        CompactSetText(m_CmpBtnLines, TRANSLATION_BUTTON_SHOW_LINES);
         color hide_bg = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_bg, m_CmpIsDark ? 0.82 : 0.88);
         color hide_bd = CompactBlend(m_CmpPalette.amber, m_CmpPalette.card_border, 0.35);
         CompactStyleButton(m_CmpBtnLines, hide_bg, hide_bd, m_CmpPalette.amber);
@@ -688,13 +700,13 @@ void CPositionSizeCalculator::DisplayCompactValues()
 
     if (sets.EntryType == Instant)
     {
-        m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_INSTANT);
+        CompactSetText(m_CmpBtnOrderType, TRANSLATION_BUTTON_ORDER_TYPE_INSTANT);
         CompactStyleButton(m_CmpBtnOrderType, m_CmpPalette.button_bg, m_CmpPalette.button_border, m_CmpPalette.button_text);
     }
     else
     {
-        if (sets.EntryType == Pending) m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_PENDING);
-        else m_CmpBtnOrderType.Text(TRANSLATION_BUTTON_ORDER_TYPE_STOPLIMIT);
+        if (sets.EntryType == Pending) CompactSetText(m_CmpBtnOrderType, TRANSLATION_BUTTON_ORDER_TYPE_PENDING);
+        else CompactSetText(m_CmpBtnOrderType, TRANSLATION_BUTTON_ORDER_TYPE_STOPLIMIT);
         color pend_bg = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_bg, m_CmpIsDark ? 0.80 : 0.88);
         color pend_bd = CompactBlend(m_CmpPalette.accent, m_CmpPalette.card_border, 0.35);
         CompactStyleButton(m_CmpBtnOrderType, pend_bg, pend_bd, m_CmpPalette.accent);
