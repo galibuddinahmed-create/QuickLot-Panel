@@ -89,8 +89,30 @@ public:
     virtual void     UpdateAdditionalFixedTP(int i);
     virtual void     FixatePanelPosition()
     {
+        remember_left = Left();
+        remember_top = Top();
+        int nw = m_norm_rect.Width();
+        int nh = m_norm_rect.Height();
+        int mw = m_min_rect.Width();
+        int mh = m_min_rect.Height();
         if (!m_minimized) m_norm_rect.SetBound(m_rect);    // Used to fixate panel's position after calling Move(). Otherwise, unless the panel gets dragged by mouse, its position isn't remembered properly in the INI file.
         else m_min_rect.SetBound(m_rect);
+        if (m_minimized && nw > 0 && nh > 0) m_norm_rect.SetBound(m_rect.left, m_rect.top, m_rect.left + nw, m_rect.top + nh);
+        else if (!m_minimized && mw > 0 && mh > 0) m_min_rect.SetBound(m_rect.left, m_rect.top, m_rect.left + mw, m_rect.top + mh);
+    }
+    void             SetCloseButtonTooltip(const string tip) { ObjectSetString(m_chart_id, m_name + "Close", OBJPROP_TOOLTIP, tip); }
+    void             ResetCloseButtonState() { ObjectSetInteger(m_chart_id, m_name + "Close", OBJPROP_STATE, false); }
+    void             ResetEditFlagsForSleep()
+    {
+        m_CmpEdtEntry.PropFlags(0);
+        m_CmpEdtRisk.PropFlags(0);
+        m_CmpEdtSL.PropFlags(0);
+        m_CmpEdtTP.PropFlags(0);
+        m_CmpEdtComment.PropFlags(0);
+        m_CmpEdtCommission.PropFlags(0);
+        m_CmpRiskModeSwitchTime = 0;
+        m_CmpRiskModeSwitchOldText = "";
+        m_CmpRiskModeSwitchNewText = "";
     }
     virtual void     UpdateTradingTPEdit(int i);
     virtual void     UpdateAdditionalTPEdit(int i);
@@ -102,7 +124,7 @@ public:
     virtual void     DummyObjectSelect(string dummy_name);
     virtual bool     IsMinimized() {return m_minimized;}
     string           PanelId() {return m_name;} // For Strategy Tester support.
-    virtual void     IniFileLoad() {if (FileIsExist(ExtDialog.IniFileName() + ExtDialog.IniFileExt())) CAppDialog::IniFileLoad(); InitObjects();} // Need to init objects after ini file load.
+    virtual void     IniFileLoad() {if (FileIsExist(IniFileName() + IniFileExt())) CAppDialog::IniFileLoad(); InitObjects();} // Need to init objects after ini file load.
     virtual void     EmulateMinMaxClick();
     virtual void     ResetChkTPLockedOnSL();
             void     UpdateSLLabelText();
@@ -3321,10 +3343,15 @@ void CPositionSizeCalculator::OnClickBtnLines()
 }
 
 bool QL_OnCloseButton();
+bool QL_ShouldSuppressRedraw();
 
 void CPositionSizeCalculator::OnClickButtonClose()
 {
-    if (QL_OnCloseButton()) return;
+    if (QL_OnCloseButton())
+    {
+        ResetCloseButtonState();
+        return;
+    }
     if ((!AskBeforeClosing) || (MessageBox(TRANSLATION_MESSAGE_ARE_YOU_SURE, TRANSLATION_MESSAGE_EXIT, MB_YESNO) == IDYES))
     {
         CAppDialog::OnClickButtonClose();
@@ -4134,7 +4161,7 @@ void CPositionSizeCalculator::OnClickBtnTakeProfitsNumberAdd()
             if (obj.Name == "m_LblStopPrice")
             {
                 start_moving = true; // From now on, everything below should be moved down.
-                y = obj.Obj.Top() - (CONTROLS_DIALOG_CAPTION_HEIGHT + 3 * CONTROLS_BORDER_WIDTH) - remember_top; // Remember the y where the new TP fields will be inserted. Relative measurement.
+                y = obj.Obj.Top() - (CONTROLS_DIALOG_CAPTION_HEIGHT + 3 * CONTROLS_BORDER_WIDTH) - Top(); // Remember the y where the new TP fields will be inserted. Relative measurement.
                 index = MainTabList.IndexOf(obj) - 1; // Remember the index to insert the new TP in the list of Main tab fields.
             }
         }
@@ -4229,7 +4256,7 @@ void CPositionSizeCalculator::OnClickBtnTakeProfitsNumberAdd()
             if (((ShowFusesOnTrading) && (obj.Name == "m_LblTradingPoints")) || ((ShowCheckboxesOnTrading) && (obj.Name == "m_ChkSubtractPositions")) || (obj.Name == "m_ChkAskForConfirmation"))
             {
                 start_moving = true; // From now on everything below should be moved down.
-                y = obj.Obj.Top() - (CONTROLS_DIALOG_CAPTION_HEIGHT + 3 * CONTROLS_BORDER_WIDTH) - remember_top; // Remember the y where the new TP fields will be inserted. Relative measurement.
+                y = obj.Obj.Top() - (CONTROLS_DIALOG_CAPTION_HEIGHT + 3 * CONTROLS_BORDER_WIDTH) - Top(); // Remember the y where the new TP fields will be inserted. Relative measurement.
                 index = TradingTabList.IndexOf(obj) - 1; // Remember the index to insert the new TP in the list of Trading tab fields.
                 if (sets.TakeProfitsNumber == 2) m = 3; // Will be moving three rows down: headers + main TP + first secondary TP.
             }
@@ -7748,7 +7775,7 @@ void Initialization()
     }
     Trade.SetDeviationInPoints(sets.MaxSlippage);
     Trade.SetExpertMagicNumber(sets.MagicNumber);
-    ChartRedraw();
+    if (!QL_ShouldSuppressRedraw()) ChartRedraw();
 }
 
 //+------------------------------------------------------------------+

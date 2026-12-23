@@ -352,6 +352,7 @@ int CPositionSizeCalculator::LayoutCompactPositions(int y)
 // Fills the rows with the symbol's open positions. Resizes the panel when their number changes.
 void CPositionSizeCalculator::DisplayCompactPositions()
 {
+    if (sets.SelectedTab != CompactTab) return;
     ulong tickets[QL_POSITION_ROWS];
     int count = 0;
     int total = QL_SymbolPositions(tickets, count);

@@ -867,13 +867,13 @@ void CPositionSizeCalculator::SwitchToFullView()
 {
     sets.SelectedTab = MainTab;
     HideCompact(); // Also brings back the tab buttons.
-    ShowMain();
     HideRisk();
     HideMargin();
     HideSwaps();
     HideTrading();
     ApplyViewColors();
     MoveAndResize();
+    ShowMain();
     RefreshValues();
 }
 
@@ -885,9 +885,9 @@ void CPositionSizeCalculator::SwitchToCompactView()
     HideSwaps();
     HideTrading();
     sets.SelectedTab = CompactTab;
-    ShowCompact();
     ApplyViewColors();
     MoveAndResize();
+    ShowCompact();
     RefreshValues();
 }
 
