@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "2.03"
+#define VERSION "2.04"
 #property version VERSION
 #define QL_STANDBY_EVENT_ID 7701
 #define QL_STANDBY_GV       "SCH_QL_STATE_"
@@ -313,13 +313,30 @@ void QL_HideObjectsForSleep()
     }
 }
 
+int QL_RestorePass(const string name, const string dlgPrefix)
+{
+    long type = ObjectGetInteger(0, name, OBJPROP_TYPE);
+    if (type == OBJ_HLINE) return 0;
+    if (name == dlgPrefix + "Border" || name == dlgPrefix + "Back" || name == dlgPrefix + "ClientBack") return 0;
+    if (name == dlgPrefix + "m_CmpHeroAccent" || name == dlgPrefix + "m_CmpAccentBar") return 2;
+    if (type == OBJ_RECTANGLE_LABEL) return 1;
+    if (type == OBJ_LABEL) return 3;
+    return 4; // OBJ_EDIT, OBJ_BUTTON, OBJ_BITMAP_LABEL
+}
+
 void QL_RestoreObjectsFromSleep()
 {
     int n = ArraySize(QL_HiddenObjs);
-    for (int i = 0; i < n; i++)
+    string dlgPrefix = (CheckPointer(ExtDialog) == POINTER_DYNAMIC) ? ExtDialog.Name() : "";
+    // Restore strictly bottom-to-top so cards (m_CmpSpreadCard, m_CmpPosCard, m_CmpHeroCard) never paint over stripes/labels/buttons.
+    for (int pass = 0; pass <= 4; pass++)
     {
-        if (ObjectFind(0, QL_HiddenObjs[i]) >= 0)
+        for (int i = 0; i < n; i++)
+        {
+            if (ObjectFind(0, QL_HiddenObjs[i]) < 0) continue;
+            if (QL_RestorePass(QL_HiddenObjs[i], dlgPrefix) != pass) continue;
             ObjectSetInteger(0, QL_HiddenObjs[i], OBJPROP_TIMEFRAMES, QL_HiddenTf[i]);
+        }
     }
     ArrayResize(QL_HiddenObjs, 0);
     ArrayResize(QL_HiddenTf, 0);

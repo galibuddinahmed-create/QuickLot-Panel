@@ -245,7 +245,7 @@ void CompactSetInfo(CLabel &lbl, const string text, const color clr, const strin
 
 void CompactSetText(CWndObj &obj, const string text)
 {
-    if (obj.Text() != text) obj.Text(text);
+    if (ObjectGetString(ChartID(), obj.Name(), OBJPROP_TEXT) != text) obj.Text(text);
 }
 
 void CompactSetTooltip(const string name, const string tip)
@@ -363,9 +363,11 @@ bool CPositionSizeCalculator::CreateCompactObjects()
     m_CmpLblSpreadCaption.FontSize(7);
     m_CmpLblSpread.Font(COMPACT_FONT_BOLD);
     m_CmpLblSpread.FontSize(9);
-    // Both spread labels are centered on their X coordinate.
+    // Both spread labels are centered on their X coordinate and stay above m_CmpSpreadCard.
     ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpreadCaption", OBJPROP_ANCHOR, ANCHOR_UPPER);
     ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpread", OBJPROP_ANCHOR, ANCHOR_UPPER);
+    ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpreadCaption", OBJPROP_ZORDER, 1);
+    ObjectSetInteger(ChartID(), m_name + "m_CmpLblSpread", OBJPROP_ZORDER, 1);
 
     m_CmpEdtEntry.TextAlign(ALIGN_RIGHT);
     m_CmpEdtRisk.TextAlign(ALIGN_RIGHT);
