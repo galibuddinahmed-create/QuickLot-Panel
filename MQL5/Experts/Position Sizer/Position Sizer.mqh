@@ -3320,8 +3320,11 @@ void CPositionSizeCalculator::OnClickBtnLines()
     }
 }
 
+bool QL_OnCloseButton();
+
 void CPositionSizeCalculator::OnClickButtonClose()
 {
+    if (QL_OnCloseButton()) return;
     if ((!AskBeforeClosing) || (MessageBox(TRANSLATION_MESSAGE_ARE_YOU_SURE, TRANSLATION_MESSAGE_EXIT, MB_YESNO) == IDYES))
     {
         CAppDialog::OnClickButtonClose();
