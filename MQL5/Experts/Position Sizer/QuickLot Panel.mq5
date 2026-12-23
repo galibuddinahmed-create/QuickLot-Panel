@@ -9,7 +9,7 @@
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define PANEL_NAME "QuickLot Panel"
-#define VERSION "1.26"
+#define VERSION "1.27"
 #property version VERSION
 #define QL_FACTORY_RISK 0.5 // The DefaultRisk input as shipped. Any other value was changed on purpose and wins over the remembered risk.
 #define QL_FACTORY_TP_MULTIPLIER 1 // The TP_Multiplier input as shipped. Like the risk, any other value wins over the remembered fixed R:R.
@@ -654,6 +654,15 @@ int OnInit()
 
     // Compact view: add a TP line on load if there is none. Done in RefreshValues() once the levels are known.
     if ((CompactAutoTP) && (DeinitializationReason != REASON_CHARTCHANGE)) CompactAutoTPPending = true;
+
+    // Populate TP line, Lots and R:R on frame 1 when quotes are live (avoids waiting for first tick/timer).
+    if (DeinitializationReason != REASON_CHARTCHANGE &&
+        SymbolInfoDouble(SymbolForTrading, SYMBOL_BID) > 0.0 &&
+        SymbolInfoDouble(SymbolForTrading, SYMBOL_ASK) > 0.0)
+    {
+        ExtDialog.RefreshValues();
+    }
+    ChartRedraw(0);
 
     QL_LogRisk("at the start, from " + QL_RiskSource); // Experts tab: the risk this chart starts with (only if it changed).
 
